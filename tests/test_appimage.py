@@ -2,6 +2,7 @@
 
 import json
 import os
+import stat
 import subprocess
 import sys
 
@@ -23,6 +24,16 @@ def _fake_appimage(tmp_path, name="Obsidian-1.5.12-x86_64.AppImage"):
     p = tmp_path / name
     p.write_bytes(b"\x7fELF" + b"\x00" * 100)
     return str(p)
+
+
+def test_secure_executable_clears_group_and_other_bits(tmp_path):
+    path = tmp_path / "app.AppImage"
+    path.write_bytes(b"app")
+    path.chmod(0o666)
+
+    appimage.secure_executable(str(path))
+
+    assert stat.S_IMODE(path.stat().st_mode) == 0o700
 
 
 def test_make_id():
@@ -59,6 +70,15 @@ def test_release_api_urls():
     assert appimage._release_api("unknown", "a", "b") is None
 
 
+def test_release_api_encodes_user_supplied_path_segments():
+    url = appimage._release_api("github", "owner/../evil", "my repo?x=1")
+    assert url == (
+        "https://api.github.com/repos/owner%2F..%2Fevil/my%20repo%3Fx%3D1"
+        "/releases/latest"
+    )
+    assert "/../" not in url  # the slash is encoded, so no path traversal
+
+
 def test_latest_release_github(monkeypatch):
     payload = {
         "tag_name": "v2.0.0",
@@ -87,7 +107,7 @@ def test_add_from_file(tmp_path, monkeypatch, capsys):
     assert entry["name"] == "Obsidian"
     assert entry["version"] == "1.5.12"
     assert os.path.isfile(entry["bin_path"])
-    assert os.access(entry["bin_path"], os.X_OK)
+    assert stat.S_IMODE(os.stat(entry["bin_path"]).st_mode) == 0o700
     assert os.path.isfile(entry["desktop_path"])
     listed = appimage.list_appimages()
     assert len(listed) == 1
@@ -231,6 +251,7 @@ def test_install_update(tmp_path, monkeypatch):
     refreshed = next(e for e in appimage.list_appimages() if e["id"] == "app")
     assert refreshed["version"] == "2.0"
     assert refreshed["latest_version"] is None
+    assert stat.S_IMODE(os.stat(refreshed["bin_path"]).st_mode) == 0o700
 
 
 def test_install_update_no_newer(tmp_path, monkeypatch):

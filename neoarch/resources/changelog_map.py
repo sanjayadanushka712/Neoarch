@@ -45,7 +45,7 @@ _CHANGELOG_MAP = {
     "libreoffice-still": "https://wiki.documentfoundation.org/ReleaseNotes/",
     "mesa": "https://docs.mesa3d.org/relnotes/",
     "neovim": "https://github.com/neovim/neovim/releases",
-    "nginx": "http://nginx.org/en/CHANGES",
+    "nginx": "https://nginx.org/en/CHANGES",
     "nodejs": "https://nodejs.org/en/blog/release/",
     "nodejs-lts": "https://nodejs.org/en/blog/release/",
     "obs-studio": "https://github.com/obsproject/obs-studio/releases",

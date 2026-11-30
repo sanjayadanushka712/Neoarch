@@ -23,6 +23,13 @@ def _cfg(proxy_type="http", host="127.0.0.1", port=1, verify_ssl=True):
     }
 
 
+def test_proxy_url_honours_selected_scheme():
+    assert network.proxy_url(_cfg(proxy_type="http")) == "http://127.0.0.1:1"
+    assert network.proxy_url(_cfg(proxy_type="https")) == "https://127.0.0.1:1"
+    assert network.proxy_url(_cfg(proxy_type="socks5")) == "socks5://127.0.0.1:1"
+    assert network.proxy_url(_cfg(proxy_type="none")) is None
+
+
 def test_proxy_reachable_returns_false_for_closed_port():
     assert network._proxy_reachable("http://127.0.0.1:1/") is False
 
@@ -48,6 +55,24 @@ def test_build_opener_keeps_proxy_handler_when_proxy_live():
     finally:
         server.close()
     assert any(isinstance(h, urllib.request.ProxyHandler) for h in opener.handlers)
+
+
+def test_build_opener_does_not_downgrade_socks5_to_plain_http():
+    import socket
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.bind(("127.0.0.1", 0))
+    server.listen(1)
+    try:
+        port = server.getsockname()[1]
+        opener = network.build_opener(_cfg(proxy_type="socks5", port=port))
+    finally:
+        server.close()
+    # No handler may map HTTP/HTTPS to a plaintext http:// stand-in for the
+    # selected socks5:// proxy.
+    proxies = [getattr(h, "proxies", {}) for h in opener.handlers
+               if isinstance(h, urllib.request.ProxyHandler)]
+    assert all("socks5://" not in str(mapping) for mapping in proxies)
+    assert all("http" not in mapping for mapping in proxies)
 
 
 def test_apply_network_env_clears_proxy_env_when_proxy_dead():

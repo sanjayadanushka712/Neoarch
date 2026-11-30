@@ -10,6 +10,63 @@ dialog shows after an update.
 
 ---
 
+## 3.9.0 — 2026-11-30
+
+### Bug Fixes
+
+- **No more false "No internet connection" alerts.** The navbar signal bar
+  now treats real HTTP reachability (including a configured proxy) as proof
+  of connectivity; raw TCP probes to public IPs and single-site failures can
+  no longer flip it to "no signal" while the internet still works. HTTP error
+  responses (404/5xx) also no longer count as dropped connections.
+- **Cleaner failure output.** pacman's coloured stderr no longer shows raw
+  `␛[1;31m` escape codes in the in-app console when an update fails.
+- **npm no longer escalates silently.** An `EACCES` failure during a global
+  npm install is reported with a hint about npm user mode and the
+  `~/.npm-global` prefix instead of being retried with `sudo`, which could run
+  package scripts as root and create root-owned files. Updating or removing
+  system-prefix npm packages now requires explicit confirmation; declining
+  skips them and logs the command to run manually.
+- **Progress animation stays visible.** Late Discover search results,
+  background package refreshes, and old completion timers can no longer hide
+  the spinner while an update or install is still running. Update All now
+  keeps the progress animation up until the post-update package refresh has
+  finished.
+
+### Improvements
+
+- **NeoArch logo in notifications.** Minimizing or closing to the tray now
+  shows the one-time "NeoArch is running" notice with the actual NeoArch
+  logo: on Linux it is sent through `notify-send -i` with the themed app icon,
+  because Qt tray balloons often ignore custom icons. All desktop
+  notifications now use the themed NeoArch app icon.
+- **Tray shortcuts.** Left-click (or double-click) on the tray icon opens the
+  NeoArch window; right-click opens the themed menu. The native context menu
+  stays attached so right-click works on StatusNotifierItem desktops, and the
+  menu's "Open NeoArch" action remains available everywhere.
+
+### Security
+
+- **Safer pacman.conf backups.** Repository edits now keep their rollback
+  copy beside `/etc/pacman.conf` instead of in world-writable `/tmp`, so a
+  local user cannot plant a symlink and get root to overwrite an arbitrary
+  file.
+- **AppImages are owner-only.** Installed and updated AppImages are set to
+  mode `0700` instead of inheriting permissive source bits and granting
+  group/other execute; the in-app "make executable" action does the same.
+- **Repository names are URL-encoded.** Owner/repo values used to build
+  GitHub/GitLab/Codeberg release API URLs can no longer alter the request
+  path with `../` or query characters.
+- **Proxy types are no longer downgraded.** Selecting HTTPS or SOCKS5 in
+  Proxy & Network keeps that scheme; the old code always sent proxy traffic
+  over plaintext HTTP. In-app urllib requests use a direct connection for
+  SOCKS5 (child processes still receive the configured `socks5://` URL), and
+  the settings text now says so.
+- **Release notes over HTTPS.** The nginx changelog link now uses HTTPS.
+- **CI dependencies are hash-pinned.** CI installs a fixed set of binary
+  wheels from `requirements-ci.txt` with `--require-hashes`, so no build
+  scripts from source distributions run and package contents are verified.
+
 ## 3.8.0 — 2026-11-26
 
 ### New Features

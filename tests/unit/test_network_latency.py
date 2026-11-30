@@ -2,11 +2,21 @@
 
 import http.server
 import threading
+import time
 
 import pytest
+from PyQt6.QtWidgets import QApplication
 
 from neoarch.backend.services import network_latency
-from neoarch.frontend.components.signal_indicator import _state_for, _fmt
+from neoarch.frontend.components.signal_indicator import SignalIndicator, _state_for, _fmt
+
+
+@pytest.fixture(scope="session")
+def qapp():
+    app = QApplication.instance()
+    if app is None:
+        app = QApplication([])
+    return app
 
 
 @pytest.fixture(autouse=True)
@@ -100,6 +110,78 @@ def test_socket_check_offline_when_all_targets_fail(monkeypatch):
     assert network_latency._socket_check() is False
 
 
+def test_socket_failures_do_not_override_recent_http_success(monkeypatch):
+    """Raw socket failures must not fire a false offline state."""
+    monkeypatch.setattr(network_latency, "_socket_check", lambda: False)
+    network_latency._conn_state["online"] = True
+    network_latency._conn_state["failures"] = 0
+    network_latency.record(0.2)
+
+    for _ in range(network_latency._SOCKET_DEBOUNCE_FAILURES + 2):
+        network_latency._connectivity_tick()
+
+    assert network_latency._conn_state["online"] is True
+    assert network_latency.is_online() is True
+
+
+def test_stale_http_success_with_socket_failures_goes_offline(monkeypatch):
+    """Real outages are still detected once HTTP has been stale for a while."""
+    monkeypatch.setattr(network_latency, "_socket_check", lambda: False)
+    network_latency._conn_state["online"] = True
+    network_latency._conn_state["failures"] = 0
+    network_latency._conn_state["last_http_success"] = time.monotonic() - (
+        network_latency._HTTP_SUCCESS_STALE_SECS + 1)
+
+    for _ in range(network_latency._SOCKET_DEBOUNCE_FAILURES):
+        network_latency._connectivity_tick()
+
+    assert network_latency.is_online() is False
+
+
+def test_configured_proxy_counts_as_connectivity(monkeypatch):
+    """Proxy-only networks must not be flagged offline by raw IP checks."""
+    from neoarch.backend.services import network
+
+    monkeypatch.setattr(network, "proxy_enabled", lambda: True)
+    monkeypatch.setattr(network, "proxy_reachable", lambda: True)
+
+    def fake_create_connection(target, timeout=None):
+        raise OSError("direct egress filtered")
+
+    monkeypatch.setattr(network_latency.socket, "create_connection",
+                        fake_create_connection)
+    assert network_latency._socket_check() is True
+
+
+def test_probe_urls_rotate():
+    """A single blocked probe endpoint cannot keep HTTP success stale."""
+    network_latency._probe_index = 0
+    expected = list(network_latency._PROBE_URLS)
+    got = [network_latency._next_probe_url() for _ in range(len(expected) + 1)]
+    assert got == expected + [expected[0]]
+    network_latency._probe_index = 0
+
+
+def test_indicator_does_not_report_false_offline(qapp, monkeypatch):
+    """The header bar stays online and emits no warning on filtered egress."""
+    monkeypatch.setattr(network_latency, "_socket_check", lambda: False)
+    network_latency._conn_state["online"] = True
+    network_latency._conn_state["failures"] = 0
+    network_latency.record(0.2)
+
+    indicator = SignalIndicator()
+    events = []
+    indicator.no_signal.connect(lambda: events.append("offline"))
+    indicator.connection_restored.connect(lambda: events.append("restored"))
+    for _ in range(network_latency._SOCKET_DEBOUNCE_FAILURES + 2):
+        network_latency._connectivity_tick()
+        indicator.refresh_state()
+
+    assert indicator.is_online() is True
+    assert events == []
+    indicator.deleteLater()
+
+
 def test_install_patches_urlopen_and_records_latency():
     if network_latency._recorder._installed:
         pytest.skip("already installed by app import")
@@ -119,6 +201,30 @@ def test_install_patches_urlopen_and_records_latency():
     avg = network_latency.average()
     assert avg is not None
     assert avg < 5.0
+
+
+def test_http_error_response_is_not_a_network_failure():
+    """A 404 means the server answered: the link is fine, not disconnected."""
+    import urllib.error
+    import urllib.request
+
+    if not network_latency._recorder._installed:
+        network_latency.install()
+
+    server = http.server.HTTPServer(("127.0.0.1", 0),
+                                    http.server.SimpleHTTPRequestHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        network_latency.record(0.1)
+        with pytest.raises(urllib.error.HTTPError):
+            urllib.request.urlopen(
+                f"http://127.0.0.1:{server.server_port}/__missing__", timeout=5)
+        assert network_latency._recorder._consecutive_failures == 0
+        assert network_latency.average() is not None
+    finally:
+        server.shutdown()
+        thread.join()
 
 
 def test_probe_records_success_and_failure():

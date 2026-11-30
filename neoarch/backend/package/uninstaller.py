@@ -12,6 +12,8 @@ from PyQt6.QtCore import QTimer
 
 from neoarch.backend.workers import CommandWorker
 from neoarch.backend import sys_utils
+from neoarch.backend.package.npm_privilege import (
+    confirm_npm_system_escalation, log_npm_manual_command)
 
 __all__ = ["uninstall_packages"]
 
@@ -28,6 +30,7 @@ def uninstall_packages(app, packages_by_source: dict):
         app.log("Uninstallation thread started")
         total = sum(len(pkgs) for pkgs in packages_by_source.values())
         done = 0
+        skipped_npm = []
 
         def emit_progress(msg, inc=None):
             nonlocal done
@@ -97,7 +100,9 @@ def uninstall_packages(app, packages_by_source: dict):
                             return False
 
                     user_env = _build_user_env()
-                    user_pkgs = _list_installed(env=user_env)
+                    # With user mode off there is no user prefix to query; all
+                    # targets belong to the system prefix branch below.
+                    user_pkgs = _list_installed(env=user_env) if user_env else set()
                     targets = [p for p in pkgs if p in user_pkgs]
                     if targets:
                         cmd = ["npm", "uninstall", "-g"] + targets
@@ -107,29 +112,40 @@ def uninstall_packages(app, packages_by_source: dict):
                         worker.error.connect(app.log)
                         worker.run()
 
-                    sys_pkgs = _list_installed(env=os.environ.copy())
-                    targets_sys = [p for p in pkgs if p in sys_pkgs]
+                    sys_env = os.environ.copy()
+                    sys_pkgs = _list_installed(env=sys_env)
+                    targets_sys = [p for p in pkgs if p in sys_pkgs and p not in targets]
                     if targets_sys:
-                        sudo_needed = not _npm_root_writable(env=os.environ.copy())
-                        cmd = ["npm", "uninstall", "-g"] + targets_sys
-                        app.log(f"Running: {' '.join(cmd)} ({'sudo' if sudo_needed else 'no-sudo'})")
-                        worker = CommandWorker(cmd, sudo=sudo_needed, env=os.environ.copy())
-                        worker.output.connect(app.log)
-                        worker.error.connect(app.log)
-                        worker.run()
+                        sudo_needed = not _npm_root_writable(env=sys_env)
+                        if sudo_needed and not confirm_npm_system_escalation(
+                                app, "uninstall", targets_sys):
+                            skipped_npm.extend(f"{p} (npm)" for p in targets_sys)
+                            log_npm_manual_command(app, "uninstall", targets_sys)
+                        else:
+                            cmd = ["npm", "uninstall", "-g"] + targets_sys
+                            app.log(f"Running: {' '.join(cmd)} ({'sudo' if sudo_needed else 'no-sudo'})")
+                            worker = CommandWorker(cmd, sudo=sudo_needed, env=sys_env)
+                            worker.output.connect(app.log)
+                            worker.error.connect(app.log)
+                            worker.run()
                     emit_progress(f"Completed {source} uninstall", cnt)
             try:
                 app.progress_update.emit("Uninstall complete!", 100)
             except Exception:
                 pass
-            app.show_message.emit(
-                "Uninstallation Complete",
-                "Removed: " + ", ".join(
-                    f"{pkg} ({src})"
-                    for src, pkgs in packages_by_source.items()
-                    for pkg in pkgs
-                ),
-            )
+            removed = [
+                f"{pkg} ({src})"
+                for src, pkgs in packages_by_source.items()
+                for pkg in pkgs
+                if f"{pkg} ({src})" not in skipped_npm
+            ]
+            summary = "Removed: " + (", ".join(removed) or "nothing")
+            if skipped_npm:
+                summary += (
+                    ". Skipped (needs sudo): " + ", ".join(skipped_npm)
+                    + ". See console for the manual command."
+                )
+            app.show_message.emit("Uninstallation Complete", summary)
             try:
                 app.installation_progress.emit("success", False)
             except Exception:

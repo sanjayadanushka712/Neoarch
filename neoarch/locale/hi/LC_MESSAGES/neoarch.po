@@ -2741,8 +2741,8 @@ msgstr "अगला रन"
 msgid "No cooldown"
 msgstr "कोई शीतलन अवधि नहीं"
 
-msgid "Nothing is routed through a proxy by default. Pick HTTP, HTTPS or SOCKS5 to send package, AUR and Flatpak requests through one."
-msgstr "डिफ़ॉल्ट रूप से कुछ भी प्रॉक्सी से नहीं जाता। पैकेज, AUR और Flatpak अनुरोध प्रॉक्सी से भेजने के लिए HTTP, HTTPS या SOCKS5 चुनें।"
+msgid "Nothing is routed through a proxy by default. HTTP and HTTPS apply to all requests; SOCKS5 is passed to child processes (in-app requests use a direct connection)."
+msgstr "डिफ़ॉल्ट रूप से कुछ भी प्रॉक्सी से नहीं भेजा जाता। HTTP और HTTPS सभी अनुरोधों पर लागू होते हैं; SOCKS5 चाइल्ड प्रोसेस को भेजा जाता है (ऐप के भीतर अनुरोध सीधा कनेक्शन उपयोग करते हैं)।"
 
 msgid "OAuth tokens expire"
 msgstr "OAuth टोकन समाप्त हो जाते हैं"

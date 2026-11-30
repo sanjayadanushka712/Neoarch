@@ -1,12 +1,15 @@
 """Tests for neoarch.backend.workers.strip_ansi and
    neoarch.backend.package.installer pure/mockable helpers."""
+import os
 import shutil
 
 from unittest.mock import MagicMock
 
 from tests.conftest import FakeCompletedProcess
 from neoarch.backend.workers import strip_ansi
-from neoarch.backend.package.installer import _process_pty_buf, _clean_pacman_cache
+from neoarch.backend.package import installer as installer_module
+from neoarch.backend.package.installer import (
+    _process_pty_buf, _clean_pacman_cache, install_packages)
 
 
 # ---------------------------------------------------------------------------
@@ -180,6 +183,70 @@ def test_clean_pacman_cache_calls_sudo_sc(monkeypatch):
     assert recorded == [
         [shutil.which("sudo") or "sudo", "-A", "pacman", "-Sc", "--noconfirm"]
     ]
+
+
+# ---------------------------------------------------------------------------
+# npm privilege escalation
+# ---------------------------------------------------------------------------
+
+def test_npm_eacces_does_not_retry_with_sudo(monkeypatch, tmp_path):
+    """An EACCES failure must not trigger a silent sudo npm retry."""
+    fake_npm = tmp_path / "npm"
+    fake_npm.write_text(
+        "#!/bin/sh\n"
+        "echo 'npm ERR! code EACCES' 1>&2\n"
+        "exit 1\n",
+        encoding="utf-8",
+    )
+    fake_npm.chmod(0o755)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv(
+        "PATH", str(tmp_path) + os.pathsep + os.environ.get("PATH", ""))
+    monkeypatch.setattr(
+        installer_module.sys_utils, "npm_user_mode_enabled", lambda: True)
+
+    class SyncThread:
+        def __init__(self, target, daemon=False):
+            self._target = target
+
+        def start(self):
+            self._target()
+
+    monkeypatch.setattr(installer_module, "Thread", SyncThread)
+
+    real_popen = installer_module.subprocess.Popen
+    commands = []
+
+    def _recording_popen(cmd, **kwargs):
+        commands.append(cmd)
+        return real_popen(cmd, **kwargs)
+
+    monkeypatch.setattr(installer_module.subprocess, "Popen", _recording_popen)
+
+    class App:
+        def __init__(self):
+            self.log_signal = Emitter()
+            self.line_updates = []
+            self.progress_update = Emitter()
+            self.installation_progress = Emitter()
+            self.show_message = Emitter()
+            self.settings = {}
+
+        def log_line_update(self, msg):
+            self.line_updates.append(msg)
+
+    app = App()
+    install_packages(app, {"npm": ["tool"]})
+
+    assert len(commands) == 1
+    assert commands[0] == ["npm", "install", "-g", "tool"]
+    logs = "".join(str(call) for call in app.log_signal.calls)
+    assert "Retrying with system privileges" not in logs
+    assert "no automatic sudo retry" in logs
+    result = app._last_install_result
+    assert result.category == "permission_denied"
+    assert "did not retry with sudo" in result.message
+    assert result.retryable is False
 
 
 def test_clean_pacman_cache_suppresses_error(monkeypatch):

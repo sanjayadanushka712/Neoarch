@@ -42,6 +42,11 @@ def test_map_values_are_valid_urls():
         assert url.startswith(("http://", "https://")), (name, url)
 
 
+def test_map_values_use_https():
+    for name, url in CHANGELOG_MAP.items():
+        assert url.startswith("https://"), (name, url)
+
+
 def test_map_is_read_only():
     with pytest.raises(Exception):
         CHANGELOG_MAP["firefox"] = "https://example.com"

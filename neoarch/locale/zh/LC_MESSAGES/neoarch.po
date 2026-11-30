@@ -2741,8 +2741,8 @@ msgstr "下次运行"
 msgid "No cooldown"
 msgstr "无冷却时间"
 
-msgid "Nothing is routed through a proxy by default. Pick HTTP, HTTPS or SOCKS5 to send package, AUR and Flatpak requests through one."
-msgstr "默认情况下没有请求通过代理。选择 HTTP、HTTPS 或 SOCKS5 以将软件包、AUR 和 Flatpak 请求通过代理发送。"
+msgid "Nothing is routed through a proxy by default. HTTP and HTTPS apply to all requests; SOCKS5 is passed to child processes (in-app requests use a direct connection)."
+msgstr "默认情况下不通过代理路由任何请求。HTTP 和 HTTPS 适用于所有请求；SOCKS5 会传递给子进程（应用内请求使用直接连接）。"
 
 msgid "OAuth tokens expire"
 msgstr "OAuth 令牌会过期"

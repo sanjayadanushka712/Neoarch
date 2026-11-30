@@ -2741,8 +2741,8 @@ msgstr "ඊළඟ ධාවනය"
 msgid "No cooldown"
 msgstr "සිසිලනයක් නැත"
 
-msgid "Nothing is routed through a proxy by default. Pick HTTP, HTTPS or SOCKS5 to send package, AUR and Flatpak requests through one."
-msgstr "පෙරනිමියෙන් කිසිවක් ප්‍රොක්සියක් හරහා නොයයි. පැකේජ, AUR සහ Flatpak ඉල්ලීම් ඉන් එකක් හරහා යැවීමට HTTP, HTTPS හෝ SOCKS5 තෝරන්න."
+msgid "Nothing is routed through a proxy by default. HTTP and HTTPS apply to all requests; SOCKS5 is passed to child processes (in-app requests use a direct connection)."
+msgstr "පෙරනිමියෙන් කිසිවක් ප්‍රොක්සියක් හරහා යවන්නේ නැත. HTTP සහ HTTPS සියලු ඉල්ලීම් සඳහා අදාළ වේ; SOCKS5 දරු ක්‍රියාවලි වෙත යවනු ලැබේ (යෙදුම තුළ ඉල්ලීම් සෘජු සම්බන්ධතාවයක් භාවිතා කරයි)."
 
 msgid "OAuth tokens expire"
 msgstr "OAuth තෝකන කල් ඉකුත් වේ"

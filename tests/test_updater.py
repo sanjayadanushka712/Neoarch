@@ -1,5 +1,7 @@
+import json
 from unittest.mock import MagicMock
 
+from tests.conftest import FakeCompletedProcess
 import neoarch.backend.package.updater as updater_module
 from neoarch.backend.package.updater import parse_aur_failures, _classify_aur_hint
 from neoarch.backend.package.updater import update_packages
@@ -181,3 +183,55 @@ def test_aur_update_success_when_no_failures(monkeypatch):
 
     status = app.installation_progress.calls[-1][0]
     assert status == "success"
+
+
+def _patch_system_prefix_npm(monkeypatch):
+    """Make `npm ls -g` report the package only in the system prefix."""
+    def _fake_run(cmd, **kwargs):
+        env = kwargs.get("env") or {}
+        if env.get("npm_config_prefix"):
+            return FakeCompletedProcess(stdout="{}", returncode=1)
+        name = cmd[-3]
+        return FakeCompletedProcess(
+            stdout=json.dumps({"dependencies": {name: {"version": "1.0"}}}))
+
+    monkeypatch.setattr(updater_module.subprocess, "run", _fake_run)
+    monkeypatch.setattr(
+        updater_module.sys_utils, "npm_user_mode_enabled", lambda: True)
+    monkeypatch.setattr(updater_module, "CommandWorker", FakeWorker)
+
+
+def test_system_prefix_npm_update_skipped_without_confirmation(monkeypatch):
+    FakeWorker.instances = []
+    FakeWorker.failing = set()
+    _patch_system_prefix_npm(monkeypatch)
+    monkeypatch.setattr(
+        updater_module, "confirm_npm_system_escalation",
+        lambda app, operation, packages: False)
+    monkeypatch.setattr(
+        updater_module, "log_npm_manual_command",
+        lambda app, operation, packages: app.log(f"manual {operation} {packages}"))
+
+    app = FakeApp()
+    _run_update_sync(app, {"npm": ["tool"]})
+
+    assert all(not worker.sudo for worker in FakeWorker.instances)
+    assert any("manual update" in line for line in app.log_lines)
+    assert "Skipped 1 npm package" in app.show_message.calls[-1][1]
+
+
+def test_system_prefix_npm_update_runs_after_confirmation(monkeypatch):
+    FakeWorker.instances = []
+    FakeWorker.failing = set()
+    _patch_system_prefix_npm(monkeypatch)
+    monkeypatch.setattr(
+        updater_module, "confirm_npm_system_escalation",
+        lambda app, operation, packages: True)
+
+    app = FakeApp()
+    _run_update_sync(app, {"npm": ["tool"]})
+
+    assert len(FakeWorker.instances) == 1
+    worker = FakeWorker.instances[0]
+    assert worker.sudo is True
+    assert worker.command == ["npm", "update", "-g", "tool"]

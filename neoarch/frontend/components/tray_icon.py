@@ -2,7 +2,8 @@
 
 The tray mirrors pamac's behaviour: the app keeps a tray icon alive while
 it runs, overlays the number of pending updates on it, and exposes quick
-actions (open, check for updates, quit) from a context menu.
+actions (open, check for updates, quit) from a themed menu. Left-click
+(or double-click) opens the app window; right-click opens the themed menu.
 """
 
 from PyQt6.QtCore import QRectF, Qt
@@ -92,6 +93,8 @@ class TrayIcon(QSystemTrayIcon):
         self.quit_action = self.menu.addAction(_("Quit NeoArch"))
         self.quit_action.triggered.connect(self.quit_app)
         self.menu.aboutToShow.connect(self.refresh_theme)
+        # Keep the native menu: StatusNotifierItem trays do not register an
+        # interactive icon without one, and right-click must open this menu.
         self.setContextMenu(self.menu)
         self.activated.connect(self._on_activated)
 
@@ -180,16 +183,17 @@ class TrayIcon(QSystemTrayIcon):
             app.quit()
 
     def show_menu(self):
-        """Show an app-rendered menu so theme colors are not lost to the desktop shell."""
+        """Show the themed menu when the desktop does not show it natively."""
         if self.menu.isVisible():
             return
         self.refresh_theme()
         self.menu.popup(QCursor.pos())
 
     def _on_activated(self, reason):
-        if reason == QSystemTrayIcon.ActivationReason.Trigger:
-            # Some Linux trays render the native context menu with the desktop
-            # accent.  Left-click keeps a themed, app-rendered menu available.
-            self.show_menu()
-        elif reason == QSystemTrayIcon.ActivationReason.DoubleClick:
+        if reason in (QSystemTrayIcon.ActivationReason.Trigger,
+                      QSystemTrayIcon.ActivationReason.DoubleClick):
             self.show_window()
+        elif reason == QSystemTrayIcon.ActivationReason.Context:
+            # StatusNotifierItem desktops show the native menu themselves;
+            # this fallback covers trays that deliver the activation to Qt.
+            self.show_menu()

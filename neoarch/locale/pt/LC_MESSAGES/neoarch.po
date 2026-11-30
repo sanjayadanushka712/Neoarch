@@ -2741,8 +2741,8 @@ msgstr "Próxima execução"
 msgid "No cooldown"
 msgstr "Sem tempo de espera"
 
-msgid "Nothing is routed through a proxy by default. Pick HTTP, HTTPS or SOCKS5 to send package, AUR and Flatpak requests through one."
-msgstr "Nada passa por um proxy por padrão. Escolha HTTP, HTTPS ou SOCKS5 para enviar requisições de pacotes, AUR e Flatpak através de um."
+msgid "Nothing is routed through a proxy by default. HTTP and HTTPS apply to all requests; SOCKS5 is passed to child processes (in-app requests use a direct connection)."
+msgstr "Por padrão, nada é roteado por um proxy. HTTP e HTTPS aplicam-se a todas as solicitações; SOCKS5 é passado para processos filhos (solicitações internas usam conexão direta)."
 
 msgid "OAuth tokens expire"
 msgstr "Tokens OAuth expiram"

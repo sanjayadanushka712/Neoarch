@@ -22,7 +22,7 @@ from PyQt6.QtGui import (
 )
 
 from neoarch.frontend.icon_registry import (
-    brand_logo_path, icon_path, render_pixmap,
+    brand_logo_path, icon_path, notification_icon_path, render_pixmap,
 )
 from neoarch.frontend.components.title_bar import _TitleBar
 from neoarch.frontend.components.large_search_box import LargeSearchBox
@@ -34,6 +34,7 @@ from neoarch.frontend.components.updates_table import UpdatesTable, _parse_size
 from neoarch.frontend.components.toast import Toast
 from neoarch.frontend.components.installed_table import HoverTableWidget
 from neoarch.backend.services import help as help_service
+from neoarch.backend.services.appimage import secure_executable
 from neoarch.backend.services.settings import WINDOW_MODE_SYSTEM
 from neoarch.backend.package import loader as packages_service
 from neoarch.backend.package import updater as update_service
@@ -944,7 +945,7 @@ class _ViewsMixin:
     def _install_appimage(self, path):
         """Make an AppImage executable and offer to install it."""
         try:
-            os.chmod(path, os.stat(path).st_mode | 0o111)
+            secure_executable(path)
             self.log(f"Made executable: {path}")
         except Exception as e:
             self.log(f"Failed to chmod AppImage: {e}")
@@ -2791,6 +2792,11 @@ class _ViewsMixin:
             self._installed_loading = False
             self._installed_reload_tries = 0
 
+        if getattr(self, '_operation_refresh_pending', False):
+            refresh_id = getattr(self, '_operation_refresh_load_id', None)
+            if refresh_id is None or load_id is None or load_id == refresh_id:
+                self._operation_refresh_finished(final=is_final)
+
         # Hide loading spinner and paint the redesigned table as soon as any
         # results arrive so the loading indicator never lingers through the
         # slow first database sync; the final emit then completes the legacy
@@ -2877,6 +2883,8 @@ class _ViewsMixin:
                 self.log(f"Error setting updates count: {e}")
 
     def on_load_error(self):
+        if _operation_owns_view(self):
+            self._operation_refresh_finished(final=True)
         # Hide loading spinner, stop animation, and show packages table (empty)
         if not _operation_running(self):
             self.loading_widget.setVisible(False)
@@ -2911,9 +2919,14 @@ class _ViewsMixin:
             self._installing = True
             # The page that started the operation owns its spinner/cancel
             # button; navigation elsewhere hides them so no other page shows
-            # the operation's animation.
+            # the operation's animation. The generation guards against a
+            # terminal timer from an earlier operation hiding this spinner.
             self._operation_view = self.current_view
             self._operation_can_cancel = can_cancel
+            self._operation_generation = getattr(self, '_operation_generation', 0) + 1
+            self._operation_refresh_pending = False
+            self._operation_finish_requested = False
+            self._operation_refresh_load_id = None
             self._deferred_installed_load = False
             self.load_more_btn.setVisible(False)
             self.loading_widget.set_message(_("Processing..."))
@@ -2961,8 +2974,7 @@ class _ViewsMixin:
             }
             ntitle, ntext = labels.get(op, (_("Operation"), _("Operation complete.")))
             self._notify(ntitle, ntext, level="success", event="install")
-            # Keep spinner visible briefly to show success, then hide
-            QTimer.singleShot(1000, self.finish_installation_progress)
+            self._schedule_operation_finish(1000)
         elif status == "failed":
             installed = getattr(self, '_installed_packages', None) or {}
             is_update = getattr(self, 'updates_all', None) is not None
@@ -2981,15 +2993,65 @@ class _ViewsMixin:
             else:
                 self._notify(_("Installation failed"), _("See console output for details."), level="error", event="errors")
             self._last_install_result = None
-            QTimer.singleShot(2000, self.finish_installation_progress)
+            self._schedule_operation_finish(2000)
         elif status == "cancelled":
             self.loading_widget.set_message(_("Installation cancelled"))
             self.cancel_install_btn.setVisible(False)
             self._notify(_("Installation cancelled"), _("The operation was cancelled."), level="warning", event="errors")
-            # Keep spinner visible briefly to show cancellation, then hide
-            QTimer.singleShot(1000, self.finish_installation_progress)
+            self._schedule_operation_finish(1000)
+
+    def _schedule_operation_finish(self, delay_ms):
+        """Finish an operation only when its own terminal timer fires.
+
+        An update worker also queues a package refresh after the terminal
+        status. Keep the spinner up for that refresh instead of hiding it on a
+        fixed timer while the list is still being rebuilt.
+        """
+        if getattr(self, '_last_operation', '') == 'update':
+            self._operation_refresh_pending = True
+        generation = getattr(self, '_operation_generation', 0)
+        QTimer.singleShot(
+            delay_ms, lambda gen=generation: self.finish_installation_progress(gen))
+
+    def _operation_refresh_finished(self, final=True):
+        """Release the operation spinner after its post-update refresh."""
+        if not final or not getattr(self, '_operation_refresh_pending', False):
+            return
+        self._operation_refresh_pending = False
+        if getattr(self, '_operation_finish_requested', False):
+            self._operation_finish_requested = False
+            generation = getattr(self, '_operation_generation', 0)
+            QTimer.singleShot(
+                0, lambda gen=generation: self.finish_installation_progress(gen))
+
+    def _ensure_operation_spinner(self, message=None):
+        """Re-show the spinner if anything hid it while an operation owns the page."""
+        if not _operation_owns_view(self):
+            return False
+        widget = self.loading_widget
+        try:
+            hidden = bool(widget.isHidden())
+        except Exception:
+            hidden = False
+        try:
+            check = getattr(widget, 'is_animation_running', None)
+            running = bool(check()) if check is not None else True
+        except Exception:
+            running = True
+        if hidden or not running:
+            if message:
+                widget.set_message(message)
+            widget.setVisible(True)
+            widget.start_animation()
+            try:
+                if hasattr(self, 'loading_container'):
+                    self.loading_container.setVisible(True)
+            except Exception:
+                pass
+        return True
 
     def on_progress_update(self, message, percent):
+        self._ensure_operation_spinner()
         try:
             self.loading_widget.set_message(message)
             self.loading_widget.set_progress(percent)
@@ -3011,7 +3073,17 @@ class _ViewsMixin:
         except Exception:
             pass
 
-    def finish_installation_progress(self):
+    def finish_installation_progress(self, generation=None):
+        current = getattr(self, '_operation_generation', 0)
+        if generation is not None and generation != current:
+            return
+        if (getattr(self, '_operation_refresh_pending', False)
+                and _operation_owns_view(self)):
+            self._operation_finish_requested = True
+            return
+        self._complete_installation_progress()
+
+    def _complete_installation_progress(self):
         deferred_installed = getattr(self, '_deferred_installed_load', False)
         self._installing = False
         self._operation_view = None
@@ -3293,16 +3365,26 @@ class _ViewsMixin:
             self.package_table.setItem(row, 4, QTableWidgetItem(source))
 
     def refresh_packages(self):
+        if _operation_running(self):
+            # The update worker queues this refresh after its terminal status.
+            # The spinner must stay up until the refreshed list is painted.
+            self._operation_refresh_pending = True
+            self._operation_refresh_load_id = None
         if self.current_view == "updates":
             self.load_updates()
+            if _operation_running(self):
+                self._operation_refresh_load_id = getattr(self, '_updates_load_id', None)
         elif self.current_view == "installed":
             self.load_installed_packages()
+            if _operation_running(self):
+                self._operation_refresh_load_id = getattr(self, '_installed_load_id', None)
         elif self.current_view == "discover":
             query = self.search_input.text().strip()
             if query:
                 self.search_discover_packages(query)
             else:
                 self.package_table.setRowCount(0)
+                self._operation_refresh_finished(final=True)
         elif self.current_view == "git":
             if getattr(self, 'git_view', None) is not None:
                 self.git_view.refresh()
@@ -4579,8 +4661,8 @@ class _ViewsMixin:
         try:
             if shutil.which("notify-send") is None:
                 return
-            cmd = ["notify-send", "-a", "Neoarch"]
-            icon = icon_path("discover")
+            cmd = ["notify-send", "-a", "NeoArch"]
+            icon = notification_icon_path()
             if os.path.exists(icon):
                 cmd += ["-i", icon]
             cmd += [title, text]

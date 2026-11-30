@@ -80,4 +80,4 @@ NeoArch is free software licensed under the [GNU General Public License v3.0 or 
 ---
 
 **Last Updated:** November 2026
-**Version:** 3.8.0
+**Version:** 3.9.0

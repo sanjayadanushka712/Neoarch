@@ -12,7 +12,9 @@ from PyQt6.QtCore import Qt, QTimer, QEvent, QPoint, pyqtSignal
 
 from neoarch.backend.services import network_latency
 from neoarch.managers.plugin_manager import PluginsManager
-from neoarch.frontend.icon_registry import icon_path, set_brand_assets
+from neoarch.frontend.icon_registry import (
+    icon_path, notification_icon_path, set_brand_assets,
+)
 from neoarch.frontend.styles import Styles
 from neoarch.frontend.themes import (
     DEFAULT_THEME_ID,
@@ -482,30 +484,67 @@ class ArchPkgManagerUniGetUI(_ViewsMixin, _OperationsMixin, _BundlesMixin, _Sear
                 finally:
                     self.save_settings()
 
-    def close_to_tray_active(self):
-        """True when closing the window should keep NeoArch in the tray."""
-        if not self.settings.get('close_to_tray', False):
-            return False
+    def tray_is_active(self):
+        """True when the NeoArch tray icon is present and visible."""
         tray = getattr(self, 'tray_icon', None)
         try:
             return tray is not None and tray.isVisible()
         except Exception:
             return False
 
+    def close_to_tray_active(self):
+        """True when closing the window should keep NeoArch in the tray."""
+        if not self.settings.get('close_to_tray', False):
+            return False
+        return self.tray_is_active()
+
     def show_tray_notice(self):
-        """Tell the user the app is still running in the tray (once)."""
+        """Tell the user the app is still running in the tray (once).
+
+        Qt's tray-balloon implementation on Linux often ignores a custom
+        ``QIcon`` and shows a generic glyph instead. Use freedesktop's
+        ``notify-send -i`` first so the actual NeoArch logo is visible, then
+        fall back to Qt's custom-icon overload (or a plain balloon) when no
+        notification daemon is available.
+        """
         if getattr(self, '_tray_notice_shown', False):
+            return
+        if not self.tray_is_active():
             return
         self._tray_notice_shown = True
         try:
+            import shutil
+            import subprocess
             from neoarch.backend.services.i18n import _
+            title = _("NeoArch is running")
+            text = _("Open NeoArch from the system tray icon.")
+            icon = notification_icon_path()
+            if os.path.isfile(icon) and shutil.which("notify-send"):
+                result = subprocess.run(
+                    ["notify-send", "-a", "NeoArch", "-i", icon, title, text],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    timeout=3, check=False)
+                if result.returncode == 0:
+                    return
+            from PyQt6.QtGui import QIcon
             from PyQt6.QtWidgets import QSystemTrayIcon
-            self.tray_icon.showMessage(
-                _("NeoArch is running"),
-                _("Open NeoArch from the system tray icon."),
-                QSystemTrayIcon.MessageIcon.Information, 4000)
+            try:
+                self.tray_icon.showMessage(title, text, QIcon(icon), 4000)
+            except TypeError:
+                self.tray_icon.showMessage(
+                    title, text, QSystemTrayIcon.MessageIcon.Information, 4000)
         except Exception:
             pass
+
+    def _on_window_minimized(self):
+        """Show the one-time 'still running' notice when minimized."""
+        if self.tray_is_active():
+            self.show_tray_notice()
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.Type.WindowStateChange and self.isMinimized():
+            self._on_window_minimized()
+        super().changeEvent(event)
 
     def request_quit(self):
         """Quit explicitly, bypassing close-to-tray behavior."""

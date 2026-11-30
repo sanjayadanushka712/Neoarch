@@ -2,8 +2,8 @@
 
 Reading needs no privileges (the file is world-readable). Writes are
 guarded: every edit goes through ``sudo -A tee`` with the app's session
-auth, a working copy is kept in /tmp first, and the original is restored
-if the write fails.
+auth, a working copy is kept beside the config in root-owned /etc, and the
+original is restored if the write fails.
 
 NeoArch only ever deletes or toggles sections it created itself (they carry
 a ``# neoarch-managed`` marker). Hand-written third-party sections keep
@@ -244,23 +244,39 @@ def _write_lines(lines):
     auth = get_auth_command()
     env = get_askpass_env() if auth == ["sudo", "-A"] else None
     content = "".join(l if l.endswith("\n") else l + "\n" for l in lines)
-    backup = "/tmp/neoarch-pacman-conf-{}.bak".format(int(time.time()))
+    # Keep the backup next to the original: /etc is root-owned, so an
+    # unprivileged user cannot pre-create a symlink at this path and make
+    # root overwrite an arbitrary file (the old /tmp path was predictable).
+    backup = f"{PACMAN_CONF}.neoarch-{time.time_ns()}.bak"
+    backup_created = False
     try:
         r1 = subprocess.run(auth + ["cp", "-a", PACMAN_CONF, backup],
                             capture_output=True, text=True, timeout=60, env=env)
         if r1.returncode != 0:
             return False
+        backup_created = True
         r2 = subprocess.run(auth + ["tee", PACMAN_CONF], input=content,
                             capture_output=True, text=True, timeout=120, env=env)
         if r2.returncode != 0:
             subprocess.run(auth + ["cp", "-a", backup, PACMAN_CONF],
                            capture_output=True, text=True, timeout=60, env=env)
             return False
-        subprocess.run(auth + ["rm", "-f", backup],
-                       capture_output=True, text=True, timeout=30, env=env)
         return True
     except Exception:
+        if backup_created:
+            try:
+                subprocess.run(auth + ["cp", "-a", backup, PACMAN_CONF],
+                               capture_output=True, text=True, timeout=60, env=env)
+            except Exception:
+                pass
         return False
+    finally:
+        if backup_created:
+            try:
+                subprocess.run(auth + ["rm", "-f", backup],
+                               capture_output=True, text=True, timeout=30, env=env)
+            except Exception:
+                pass
 
 
 def _conf_message():
