@@ -14,7 +14,8 @@
 
 </div>
 
-<img style="width:100%;border-radius:12px;border:1px solid #30363d" alt="banner1" src="https://github.com/user-attachments/assets/c6c0c08a-d744-4e0a-8b5b-b080381ffc85" />
+<img width="1305" height="865" alt="Screenshot_20261102_150251" src="https://github.com/user-attachments/assets/422eadda-1d45-4853-a55c-564a3c301a01" />
+
 
 
 > **One app for everything you install.** Search, install, update, and clean across **pacman, AUR (live search), Flatpak, and npm** — from a native PyQt6 desktop app or a headless `neo` CLI with `--json` automation.
