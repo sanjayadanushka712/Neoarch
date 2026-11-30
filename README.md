@@ -14,7 +14,7 @@
 
 </div>
 
-<img width="1305" height="865" alt="Screenshot_20261102_150251" src="https://github.com/user-attachments/assets/422eadda-1d45-4853-a55c-564a3c301a01" />
+<img width="1288" height="866" alt="Screenshot_20261102_152745" src="https://github.com/user-attachments/assets/45ee4a87-de1d-4205-ad89-af63f28bc793" />
 
 
 
