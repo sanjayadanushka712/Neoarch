@@ -103,7 +103,7 @@ def show_help(parent, current_view: str):
         "- Background threads keep the UI responsive during operations\n\n"
         "TROUBLESHOOTING:\n"
         "- If AUR installation fails, re-run it and complete the NeoArch authentication dialog\n"
-        "- For permission issues with npm, try installing with sudo mode\n"
+        "- For npm permission issues, check 'Use npm user mode' and ~/.npm-global\n"
         "- If Flatpak isn't working, ensure Flathub remote is configured\n"
         "- Check the console output at the bottom of the window for details\n\n"
         "SECURITY:\n"

@@ -1,7 +1,9 @@
 """LoadingSpinner Component - Reusable loading spinner widget"""
 
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel, QProgressBar
-from PyQt6.QtCore import Qt, QPropertyAnimation, pyqtProperty
+from PyQt6.QtCore import (
+    Qt, QAbstractAnimation, QPropertyAnimation, pyqtProperty,
+)
 from PyQt6.QtGui import QPainter, QColor, QPen
 
 from neoarch.frontend.tokens import Colors, Fonts
@@ -114,6 +116,9 @@ class LoadingSpinner(QWidget):
         if message:
             self._msg_label.setText(message)
         self._anim.start()
+
+    def is_animation_running(self):
+        return self._anim.state() == QAbstractAnimation.State.Running
 
     def stop_animation(self):
         self._anim.stop()

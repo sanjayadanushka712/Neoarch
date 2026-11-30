@@ -17,6 +17,7 @@ from neoarch.backend.auth import get_auth_command, get_askpass_env
 from neoarch.backend.workers import CommandWorker, strip_ansi
 from neoarch.backend import sys_utils
 from neoarch.backend.package.errors import classify_error
+from neoarch.backend.package.npm_privilege import npm_permission_hint
 
 __all__ = ["install_packages"]
 
@@ -408,55 +409,18 @@ def install_packages(app, packages_by_source: dict, reinstall: bool = False):
                                 _emit_terminal("cancelled")
                                 return
                             if source == 'npm' and ("EACCES" in stderr_collected or "permission denied" in stderr_collected.lower()):
-                                try:
-                                    app.log_signal.emit("Permission denied installing npm package(s). Retrying with system privileges (polkit)...")
-                                    env2 = os.environ.copy()
-                                    auth_cmd2 = get_auth_command(env2)
-                                    exec_cmd2 = auth_cmd2 + ["npm", "install", "-g"] + packages
-                                    process2 = subprocess.Popen(
-                                        exec_cmd2,
-                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                        stdin=subprocess.DEVNULL, text=True, bufsize=1,
-                                        start_new_session=True, env=env2
-                                    )
-                                    while True:
-                                        if app.install_cancel_event.is_set():
-                                            process2.terminate()
-                                            try:
-                                                process2.wait(timeout=5)
-                                            except subprocess.TimeoutExpired:
-                                                process2.kill()
-                                            app.log_signal.emit("Installation cancelled by user")
-                                            _emit_terminal("cancelled")
-                                            return
-                                        if process2.poll() is not None:
-                                            if process2.stdout:
-                                                for line in process2.stdout:
-                                                    if line:
-                                                        line2 = line.strip()
-                                                        parse_output_line(line2)
-                                                        worker.output.emit(line2)
-                                            break
-                                        if process2.stdout and select.select([process2.stdout], [], [], 0.2)[0]:
-                                            line2 = process2.stdout.readline()
-                                            if line2:
-                                                line2 = line2.strip()
-                                                parse_output_line(line2)
-                                                worker.output.emit(line2)
-                                    if process2.returncode == 0:
-                                        success = True
-                                        completed_packages += len(packages)
-                                        completed_sources += 1
-                                        app._installed_packages[source] = packages
-                                        update_progress_message(f"Completed {source} packages (elevated)")
-                                        app.log_signal.emit(f"Successfully installed {len(packages)} {source} package(s) with system privileges")
-                                    else:
-                                        err2 = process2.stderr.read() if process2.stderr else ''
-                                        worker.error.emit(f"Error: {err2 or stderr_collected}")
-                                    continue
-                                except Exception as _e:
-                                    worker.error.emit(f"Error: {str(_e)}")
-
+                                # Never silently retry npm with sudo: that runs
+                                # package install scripts as root and writes
+                                # root-owned files into the system prefix,
+                                # defeating "Use npm user mode".
+                                hint = npm_permission_hint()
+                                result.message = f"{result.message} {hint}"
+                                result.retryable = False
+                                result.action = "none"
+                                app.log_signal.emit(
+                                    f"npm permission denied; no automatic sudo retry. {hint}")
+                                worker.error.emit(f"Error: {result.title} — {result.message}")
+                                continue
                             worker.error.emit(f"Error: {result.title} — {result.message}")
                 finally:
                     pass

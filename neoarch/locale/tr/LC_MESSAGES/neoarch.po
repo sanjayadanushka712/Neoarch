@@ -2741,8 +2741,8 @@ msgstr "Sonraki çalıştırma"
 msgid "No cooldown"
 msgstr "Bekleme yok"
 
-msgid "Nothing is routed through a proxy by default. Pick HTTP, HTTPS or SOCKS5 to send package, AUR and Flatpak requests through one."
-msgstr "Varsayılan olarak hiçbir şey bir proxy üzerinden yönlendirilmez. Paket, AUR ve Flatpak isteklerini bir proxy üzerinden göndermek için HTTP, HTTPS veya SOCKS5 seçin."
+msgid "Nothing is routed through a proxy by default. HTTP and HTTPS apply to all requests; SOCKS5 is passed to child processes (in-app requests use a direct connection)."
+msgstr "Varsayılan olarak hiçbir şey proxy üzerinden yönlendirilmez. HTTP ve HTTPS tüm istekler için geçerlidir; SOCKS5 alt süreçlere iletilir (uygulama içi istekler doğrudan bağlantı kullanır)."
 
 msgid "OAuth tokens expire"
 msgstr "OAuth jetonları süresi dolar"

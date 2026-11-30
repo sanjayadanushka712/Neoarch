@@ -133,3 +133,25 @@ def test_errors_toggle_no_longer_gates_connection():
     n._on_connection_restored()
     assert ("desktop", "No internet connection") in n.calls
     assert ("desktop", "Connection restored") in n.calls
+
+
+def test_desktop_notification_uses_neoarch_logo(monkeypatch):
+    from neoarch.frontend.icon_registry import notification_icon_path
+
+    calls = []
+
+    class _Popen:
+        def __init__(self, cmd, **kwargs):
+            calls.append(cmd)
+
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/notify-send")
+    monkeypatch.setattr("subprocess.Popen", _Popen)
+
+    notifier = _Notifier({**_DEFAULTS})
+    _ViewsMixin._desktop_notify(notifier, "Title", "Body")
+
+    assert len(calls) == 1
+    cmd = calls[0]
+    assert cmd[:4] == ["notify-send", "-a", "NeoArch", "-i"]
+    assert cmd[4] == notification_icon_path()
+    assert cmd[5:] == ["Title", "Body"]

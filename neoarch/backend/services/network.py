@@ -39,13 +39,26 @@ def _proxy_reachable(purl: str) -> bool:
     try:
         from urllib.parse import urlsplit
         u = urlsplit(purl)
-        with socket.create_connection((u.hostname, u.port or 80),
+        default_port = 443 if u.scheme == "https" else (1080 if u.scheme == "socks5" else 80)
+        with socket.create_connection((u.hostname, u.port or default_port),
                                       timeout=_PROXY_CHECK_TIMEOUT):
             ok = True
     except OSError:
         ok = False
     _proxy_health.update(url=purl, ok=ok, checked=now)
     return ok
+
+
+def proxy_reachable() -> bool:
+    """True when a proxy is configured and its endpoint answers a TCP connect.
+
+    Connectivity checks that probe raw public IPs (1.1.1.1, 8.8.8.8, ...)
+    give false negatives on proxy-only networks: HTTP works through the
+    proxy, but direct egress is filtered. Exposing this helper lets those
+    checks test the actual egress path instead.
+    """
+    purl = proxy_url()
+    return bool(purl and _proxy_reachable(purl))
 
 
 def default_timeout() -> int:
@@ -76,12 +89,14 @@ def _read_network_settings() -> dict:
 
 def proxy_url(cfg=None):
     cfg = cfg or _read_network_settings()
-    if cfg["type"] == "none" or not cfg["host"]:
+    ptype = cfg["type"]
+    if ptype == "none" or not cfg["host"]:
         return None
-    # urllib natively supports http proxies; https/socks5 URLs require a
-    # handler that most environments lack, so route them via http CONNECT.
+    # Honour the selected proxy scheme. The old code always emitted http://,
+    # so an "HTTPS" proxy was silently contacted in clear text.
+    scheme = ptype if ptype in ("http", "https", "socks5") else "http"
     netloc = f"{cfg['host']}:{cfg['port']}"
-    return f"http://{netloc}"
+    return f"{scheme}://{netloc}"
 
 
 def build_opener(cfg=None) -> urllib.request.OpenerDirector:
@@ -95,10 +110,25 @@ def build_opener(cfg=None) -> urllib.request.OpenerDirector:
     handlers = []
     purl = proxy_url(cfg)
     if purl and _proxy_reachable(purl):
-        handlers.append(urllib.request.ProxyHandler({
-            "http": purl,
-            "https": purl,
-        }))
+        if cfg["type"] == "socks5":
+            # urllib has no SOCKS handler. Do not downgrade the user's
+            # SOCKS5 proxy to a plaintext HTTP proxy; child processes still
+            # receive socks5:// via apply_network_env().
+            try:
+                from neoarch.backend.services.logging_service import log_message
+                log_message(
+                    "SOCKS5 is not supported by in-app urllib requests; "
+                    "using a direct connection for those requests.",
+                    "WARNING",
+                )
+            except Exception:
+                pass
+            handlers.append(urllib.request.ProxyHandler({}))
+        else:
+            handlers.append(urllib.request.ProxyHandler({
+                "http": purl,
+                "https": purl,
+            }))
     else:
         if purl:
             try:

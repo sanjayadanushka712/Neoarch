@@ -87,9 +87,9 @@ class ProxySettingsWidget(QWidget):
         connection_card, connection = make_card(_("Connection"), _ICON_GLOBE)
         connection.addWidget(row(
             _("Proxy type"),
-            _("Nothing is routed through a proxy by default. Pick HTTP, "
-              "HTTPS or SOCKS5 to send package, AUR and Flatpak requests "
-              "through one."),
+            _("Nothing is routed through a proxy by default. HTTP and HTTPS "
+              "apply to all requests; SOCKS5 is passed to child processes "
+              "(in-app requests use a direct connection)."),
             control=self._type_combo))
         connection.addWidget(sep())
         connection.addWidget(row(

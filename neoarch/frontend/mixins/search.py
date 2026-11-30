@@ -7,7 +7,9 @@ import subprocess
 from threading import Thread
 
 from neoarch.backend.services.suggestions import index_ready, refresh_names_index, suggest_names
-from neoarch.frontend.mixins.views import _SELF_CONTAINED_VIEWS
+from neoarch.frontend.mixins.views import (
+    _SELF_CONTAINED_VIEWS, _operation_owns_view, _operation_running,
+)
 from neoarch.backend.services.i18n import _
 from neoarch.frontend.icon_registry import icon_path
 
@@ -172,10 +174,11 @@ class _SearchMixin:
             if self.current_view == "discover":
                 self.cancel_discover_search = True
                 self.loading_context = "idle"
-                self.loading_widget.stop_animation()
-                self.loading_widget.setVisible(False)
-                if hasattr(self, 'loading_container'):
-                    self.loading_container.setVisible(False)
+                if not _operation_running(self):
+                    self.loading_widget.stop_animation()
+                    self.loading_widget.setVisible(False)
+                    if hasattr(self, 'loading_container'):
+                        self.loading_container.setVisible(False)
                 self.large_search_box.setVisible(True)
                 self.large_search_box.clear()
                 self._hide_all_package_views()
@@ -333,10 +336,11 @@ class _SearchMixin:
             if self.current_view == "discover":
                 self.cancel_discover_search = True
                 self.loading_context = "idle"
-                self.loading_widget.stop_animation()
-                self.loading_widget.setVisible(False)
-                if hasattr(self, 'loading_container'):
-                    self.loading_container.setVisible(False)
+                if not _operation_running(self):
+                    self.loading_widget.stop_animation()
+                    self.loading_widget.setVisible(False)
+                    if hasattr(self, 'loading_container'):
+                        self.loading_container.setVisible(False)
                 self.large_search_box.setVisible(True)
                 self._hide_all_package_views()
                 if hasattr(self, 'packages_content_area'):
@@ -622,21 +626,28 @@ class _SearchMixin:
         # Safety: do nothing if the user is no longer on Discover
         if self.current_view != "discover" or self.loading_context != "discover":
             return
+        operation_owns_view = _operation_owns_view(self)
         if packages is not None:
             self.search_results = packages
-        # Hide loading spinner and show packages
-        self.loading_widget.setVisible(False)
-        self.loading_widget.stop_animation()
-        try:
-            if hasattr(self, 'loading_container'):
-                self.loading_container.setVisible(False)
-        except Exception:
-            pass
+        # A late search result must not hide an update/install spinner that is
+        # still driving the exact same page.
+        if not operation_owns_view:
+            self.loading_widget.setVisible(False)
+            self.loading_widget.stop_animation()
+            try:
+                if hasattr(self, 'loading_container'):
+                    self.loading_container.setVisible(False)
+            except Exception:
+                pass
         try:
             if hasattr(self, 'console_toggle_btn'):
                 self.console_toggle_btn.setVisible(True)
         except Exception:
             pass
+
+        if operation_owns_view:
+            self._ensure_operation_spinner(_("Processing..."))
+            self._operation_refresh_finished(final=True)
 
         if selected_sources is None:
             selected_sources = {}

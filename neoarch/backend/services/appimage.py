@@ -27,8 +27,8 @@ from neoarch.backend.services.network import urlopen as _net_urlopen
 
 __all__ = [
     "APPIMAGE_DIR", "METADATA_PATH", "DESKTOP_DIR", "ICON_DIR",
-    "list_appimages", "add_from_file", "add_from_url", "add_from_repo",
-    "remove_appimage", "check_update",
+    "secure_executable", "list_appimages", "add_from_file", "add_from_url",
+    "add_from_repo", "remove_appimage", "check_update",
     "install_update", "sync_from_disk",
 ]
 
@@ -39,6 +39,17 @@ METADATA_PATH = os.path.join(APPIMAGE_DIR, "metadata.json")
 DESKTOP_DIR = os.path.expanduser("~/.local/share/applications")
 
 REPO_HOSTS = ("github", "gitlab", "codeberg", "forgejo")
+
+
+def secure_executable(path: str) -> None:
+    """Make a file executable by its owner only.
+
+    ``st_mode | 0o111`` would also grant group/other execute and keep any
+    permissive bits copied from the source file. AppImages are single-user
+    binaries, so owner-only access is both sufficient and safer.
+    """
+    os.chmod(path, 0o700)
+
 
 _APPIMAGE_SUFFIXES = (".AppImage", ".appimage")
 _UA = f"neoarch-appimage-manager/{APP_VERSION}"
@@ -223,7 +234,7 @@ def add_from_file(path: str, name: Optional[str] = None) -> Dict:
 
     bin_path = os.path.join(APPIMAGE_DIR, f"{app_id}.AppImage")
     shutil.copy2(path, bin_path)
-    os.chmod(bin_path, os.stat(bin_path).st_mode | 0o111)
+    secure_executable(bin_path)
 
     os.makedirs(ICON_DIR, exist_ok=True)
     meta = _extract_metadata(bin_path, icon_dest_dir=ICON_DIR)
@@ -312,16 +323,21 @@ def add_from_url(name: str, url: str) -> Dict:
 # ──────────────────────────────────────────────────────────────────────────
 
 def _release_api(host: str, owner: str, repo: str) -> Optional[str]:
+    if host not in REPO_HOSTS:
+        return None
+    # owner/repo are user-supplied path segments. Encode them so '../' or
+    # '?' cannot alter the API path (the host itself is allowlisted above).
+    owner_q = urllib.parse.quote(owner or "", safe="")
+    repo_q = urllib.parse.quote(repo or "", safe="")
     if host == "github":
-        return f"https://api.github.com/repos/{owner}/{repo}/releases/latest"
+        return (f"https://api.github.com/repos/{owner_q}/{repo_q}"
+                "/releases/latest")
     if host == "gitlab":
         return (f"https://gitlab.com/api/v4/projects/"
                 f"{urllib.parse.quote(f'{owner}/{repo}', safe='')}"
                 f"/releases/permalink/latest")
-    if host in ("codeberg", "forgejo"):
-        base = "codeberg.org" if host == "codeberg" else host
-        return f"https://{base}/api/v1/repos/{owner}/{repo}/releases/latest"
-    return None
+    base = "codeberg.org" if host == "codeberg" else host
+    return f"https://{base}/api/v1/repos/{owner_q}/{repo_q}/releases/latest"
 
 
 def _latest_release(host: str, owner: str, repo: str) -> Dict:
@@ -450,7 +466,7 @@ def install_update(app_id: str) -> bool:
         if not _download(entry["latest_url"], tmp):
             return False
         shutil.copy2(tmp, entry["bin_path"])
-        os.chmod(entry["bin_path"], os.stat(entry["bin_path"]).st_mode | 0o111)
+        secure_executable(entry["bin_path"])
         _update_entry(app_id, {
             "version": entry.get("latest_version") or entry.get("version"),
             "latest_version": None,

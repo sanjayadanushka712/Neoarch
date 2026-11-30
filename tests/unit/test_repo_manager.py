@@ -1,5 +1,7 @@
 """Unit tests for pacman repository management (parse + guarded edits)."""
 
+import subprocess
+
 from neoarch.backend.services import repo_manager
 
 _SAMPLE = """# /etc/pacman.conf
@@ -23,6 +25,34 @@ Include = /etc/pacman.d/chaotic-mirrorlist
 
 def _lines(text=_SAMPLE):
     return text.splitlines()
+
+
+def test_write_lines_backup_stays_beside_config(monkeypatch, tmp_path):
+    """Backup must not live in world-writable /tmp where root can be raced."""
+    conf = tmp_path / "pacman.conf"
+    conf.write_text("[options]\n", encoding="utf-8")
+    monkeypatch.setattr(repo_manager, "PACMAN_CONF", str(conf))
+    monkeypatch.setattr(
+        "neoarch.backend.auth.get_auth_command", lambda: ["sudo", "-A"])
+    monkeypatch.setattr(
+        "neoarch.backend.auth.get_askpass_env", lambda: {})
+
+    calls = []
+
+    def _fake_run(cmd, **kwargs):
+        calls.append(list(cmd))
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+
+    assert repo_manager._write_lines(["[options]\n"]) is True
+
+    backup = calls[0][-1]
+    assert backup.startswith(str(conf) + ".neoarch-")
+    assert backup.endswith(".bak")
+    # Same directory as the config, never a predictable /tmp path.
+    assert backup.rsplit("/", 1)[0] == str(conf).rsplit("/", 1)[0]
+    assert any(call[-3:-1] == ["rm", "-f"] and backup in call for call in calls)
 
 
 def test_parse_detects_enabled_disabled_managed():

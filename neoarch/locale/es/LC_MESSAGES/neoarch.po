@@ -3141,8 +3141,8 @@ msgstr "NeoArch nunca bloquea una acción en silencio. Los pasos arriesgados rec
 msgid "NeoArch will let you proceed — but the warning exists because this is how systems break."
 msgstr "NeoArch le dejará continuar — pero la advertencia existe porque así se rompen los sistemas."
 
-msgid "Nothing is routed through a proxy by default. Pick HTTP, HTTPS or SOCKS5 to send package, AUR and Flatpak requests through one."
-msgstr "Nada pasa por un proxy por defecto. Elija HTTP, HTTPS o SOCKS5 para enviar solicitudes de paquetes, AUR y Flatpak a través de uno."
+msgid "Nothing is routed through a proxy by default. HTTP and HTTPS apply to all requests; SOCKS5 is passed to child processes (in-app requests use a direct connection)."
+msgstr "De forma predeterminada, nada se enruta a través de un proxy. HTTP y HTTPS se aplican a todas las solicitudes; SOCKS5 se pasa a los procesos hijos (las solicitudes internas usan una conexión directa)."
 
 msgid "OAuth tokens expire"
 msgstr "Los tokens OAuth expiran"

@@ -15,6 +15,8 @@ from neoarch.backend.workers import CommandWorker
 from neoarch.backend.auth import get_askpass_env
 from neoarch.backend import sys_utils
 from neoarch.backend.services.i18n import _
+from neoarch.backend.package.npm_privilege import (
+    confirm_npm_system_escalation, log_npm_manual_command)
 
 __all__ = [
     "update_packages", "update_core_tools",
@@ -114,6 +116,7 @@ def update_packages(app, packages_by_source: dict, upgrade_all: bool = False):
             updated_pkgs = 0
             cancelled = False
             failed_sources = []
+            skipped_npm = []
             aur_failures = {}
             aur_hint = None
 
@@ -322,18 +325,25 @@ def update_packages(app, packages_by_source: dict, upgrade_all: bool = False):
                         w_u.error.connect(_on_err_np_u)
                         w_u.run()
                     if sys_pkgs:
-                        cmd_s = ["npm", "update", "-g"] + sys_pkgs
-                        w_s = CommandWorker(cmd_s, sudo=True, env=env_sys, cancel_event=app.install_cancel_event)
-                        w_s.output.connect(app.log)
-                        w_s.line_update.connect(app.log_line_update)
-                        def _on_err_np_s(msg):
-                            nonlocal overall_success
-                            app.log(msg)
-                            overall_success = False
-                            if 'npm' not in failed_sources:
-                                failed_sources.append('npm')
-                        w_s.error.connect(_on_err_np_s)
-                        w_s.run()
+                        # System-prefix npm packages need sudo, which also runs
+                        # their install scripts as root. Require an explicit
+                        # choice instead of escalating silently.
+                        if confirm_npm_system_escalation(app, "update", sys_pkgs):
+                            cmd_s = ["npm", "update", "-g"] + sys_pkgs
+                            w_s = CommandWorker(cmd_s, sudo=True, env=env_sys, cancel_event=app.install_cancel_event)
+                            w_s.output.connect(app.log)
+                            w_s.line_update.connect(app.log_line_update)
+                            def _on_err_np_s(msg):
+                                nonlocal overall_success
+                                app.log(msg)
+                                overall_success = False
+                                if 'npm' not in failed_sources:
+                                    failed_sources.append('npm')
+                            w_s.error.connect(_on_err_np_s)
+                            w_s.run()
+                        else:
+                            skipped_npm.extend(sys_pkgs)
+                            log_npm_manual_command(app, "update", sys_pkgs)
                     emit_progress(f"Completed {source} packages", source_count)
                     if app.install_cancel_event.is_set():
                         app.log("Update cancelled by user")
@@ -409,7 +419,14 @@ def update_packages(app, packages_by_source: dict, upgrade_all: bool = False):
                     app.progress_update.emit("Update complete!", 100)
                 except Exception:
                     pass
-                app.show_message.emit("Update Complete", f"Successfully updated {sum(len(v) for v in packages_by_source.values())} package(s).")
+                updated_count = sum(len(v) for v in packages_by_source.values()) - len(skipped_npm)
+                complete_msg = f"Successfully updated {updated_count} package(s)."
+                if skipped_npm:
+                    complete_msg += (
+                        f" Skipped {len(skipped_npm)} npm package(s) that need "
+                        "sudo; see console for the manual command."
+                    )
+                app.show_message.emit("Update Complete", complete_msg)
                 try:
                     app.installation_progress.emit("success", False)
                 except Exception:
@@ -423,6 +440,11 @@ def update_packages(app, packages_by_source: dict, upgrade_all: bool = False):
                 if aur_hint:
                     failed_msg += f". {aur_hint.capitalize()}."
                 failed_msg += " See console for details."
+                if skipped_npm:
+                    failed_msg += (
+                        f" Skipped {len(skipped_npm)} npm package(s) that need "
+                        "sudo; see console for the manual command."
+                    )
                 try:
                     app.progress_update.emit(failed_msg, -1)
                 except Exception:

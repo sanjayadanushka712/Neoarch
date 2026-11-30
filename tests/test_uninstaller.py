@@ -1,4 +1,5 @@
 """Tests for neoarch.backend.package.uninstaller – thread-based uninstall."""
+import json
 import threading
 
 from tests.conftest import FakeCompletedProcess
@@ -211,3 +212,60 @@ def test_npm_source_builds_command(monkeypatch):
 
     assert app._last_operation == "uninstall"
     assert len(_workers_captured) == 0
+
+
+def _patch_system_prefix_npm(monkeypatch, tmp_path):
+    """Report a package in the system prefix with a non-writable npm root."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(
+        uninstaller_mod.sys_utils, "npm_user_mode_enabled", lambda: True)
+
+    def _fake_run(cmd, **kwargs):
+        if "root" in cmd:
+            return FakeCompletedProcess(stdout="/nonexistent/npm-root")
+        env = kwargs.get("env") or {}
+        if env.get("npm_config_prefix"):
+            return FakeCompletedProcess(stdout="{}")
+        return FakeCompletedProcess(
+            stdout=json.dumps({"dependencies": {"pkg": {"version": "1.0"}}}))
+
+    monkeypatch.setattr(uninstaller_mod.subprocess, "run", _fake_run)
+
+
+def test_system_prefix_npm_uninstall_skipped_without_confirmation(
+        monkeypatch, tmp_path):
+    done = threading.Event()
+    _workers_captured.clear()
+    _install_patches(monkeypatch, done)
+    _patch_system_prefix_npm(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        uninstaller_mod, "confirm_npm_system_escalation",
+        lambda app, operation, packages: False)
+
+    app = FakeApp()
+    uninstall_packages(app, {"npm": ["pkg"]})
+    assert done.wait(timeout=5)
+
+    assert all(not worker.sudo for worker in _workers_captured)
+    summary = app.show_message.calls[-1][1]
+    assert "Skipped (needs sudo): pkg (npm)" in summary
+    assert "Removed: nothing" in summary
+
+
+def test_system_prefix_npm_uninstall_runs_after_confirmation(
+        monkeypatch, tmp_path):
+    done = threading.Event()
+    _workers_captured.clear()
+    _install_patches(monkeypatch, done)
+    _patch_system_prefix_npm(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        uninstaller_mod, "confirm_npm_system_escalation",
+        lambda app, operation, packages: True)
+
+    app = FakeApp()
+    uninstall_packages(app, {"npm": ["pkg"]})
+    assert done.wait(timeout=5)
+
+    sudo_workers = [w for w in _workers_captured if w.sudo]
+    assert len(sudo_workers) == 1
+    assert sudo_workers[0].cmd == ["npm", "uninstall", "-g", "pkg"]

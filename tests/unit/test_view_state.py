@@ -19,6 +19,8 @@ from PyQt6.QtWidgets import QApplication, QLabel
 
 from neoarch.backend.services.i18n import set_language
 from neoarch.frontend.components.updates_table import UpdatesTable
+from neoarch.frontend.mixins import views as views_module
+from neoarch.frontend.mixins.search import _SearchMixin
 from neoarch.frontend.mixins.views import _ViewsMixin
 
 
@@ -177,16 +179,39 @@ class _Stub(_ViewsMixin):
 class _FakeWidget:
     def __init__(self):
         self.visibility_calls = []
+        self.messages = []
+        self.progress = []
+        self.hidden = True
+        self.animating = False
 
     def setVisible(self, visible):
         self.visibility_calls.append(visible)
+        self.hidden = not visible
+
+    def isHidden(self):
+        return self.hidden
+
+    def start_animation(self, message=None):
+        self.animating = True
+        self.visibility_calls.append("start")
+        if message:
+            self.set_message(message)
 
     def stop_animation(self):
+        self.animating = False
         self.visibility_calls.append("stop")
 
-    @staticmethod
-    def isHidden():
-        return False
+    def is_animation_running(self):
+        return self.animating
+
+    def set_message(self, message):
+        self.messages.append(message)
+
+    def set_progress(self, percent):
+        self.progress.append(percent)
+
+    def hide_progress(self):
+        self.progress.append("hide")
 
 
 def _rows_of(stub):
@@ -544,6 +569,110 @@ def test_background_refresh_keeps_spinner_during_update(qapp):
 
     assert stub.loading_widget.visibility_calls == []
     assert stub.updates_table.isHidden()
+
+
+def test_progress_update_restores_spinner_hidden_mid_operation(qapp):
+    """Progress signals must bring back a spinner another callback hid."""
+    stub = _Stub()
+    stub.current_view = "updates"
+    stub.loading_context = "updates"
+    stub._installing = True
+    stub._operation_view = "updates"
+    stub.install_cancel_event = object()
+    stub.loading_widget.setVisible(False)
+    stub.loading_widget.stop_animation()
+    stub.loading_widget.visibility_calls.clear()
+
+    stub.on_progress_update("Updating pacman: 3/10", 30)
+
+    assert stub.loading_widget.isHidden() is False
+    assert stub.loading_widget.animating is True
+    assert stub.loading_widget.messages[-1] == "Updating pacman: 3/10"
+    assert stub.loading_widget.progress[-1] == 30
+
+
+def test_update_refresh_keeps_spinner_until_final_result(qapp, monkeypatch):
+    """The post-update package refresh must not inherit the old 1s timer."""
+    timers = []
+    monkeypatch.setattr(
+        views_module.QTimer, "singleShot",
+        lambda delay, callback: timers.append((delay, callback)))
+
+    stub = _Stub()
+    stub.current_view = "updates"
+    stub.loading_context = "updates"
+    stub._installing = True
+    stub._operation_view = "updates"
+    stub._operation_generation = 4
+    stub._last_operation = "update"
+    stub._updates_load_id = 8
+    stub._operation_refresh_pending = True
+    stub._operation_refresh_load_id = 8
+    stub.loading_widget.setVisible(True)
+    stub.loading_widget.start_animation()
+
+    stub.finish_installation_progress(4)
+
+    assert stub.loading_widget.isHidden() is False
+    assert stub._operation_finish_requested is True
+
+    # The final refresh result releases the spinner we just deferred.
+    stub._operation_refresh_finished(final=True)
+
+    assert stub._operation_refresh_pending is False
+    assert timers[-1][0] == 0
+    stub.cancel_install_btn = _FakeLegacy()
+    stub.load_more_btn = _FakeLegacy()
+    timers[-1][1]()
+    assert stub.loading_widget.isHidden() is True
+    assert stub.loading_widget.animating is False
+
+
+def test_stale_finish_timer_does_not_hide_new_operation(qapp):
+    """A terminal timer from an earlier operation must not kill this spinner."""
+    stub = _Stub()
+    stub.current_view = "updates"
+    stub._operation_generation = 1
+    stub.loading_widget.setVisible(True)
+    stub.loading_widget.start_animation()
+
+    # A new operation starts before the old timer fires.
+    stub._operation_generation = 2
+    stub.loading_widget.visibility_calls.clear()
+
+    stub.finish_installation_progress(1)
+
+    assert stub.loading_widget.isHidden() is False
+    assert stub.loading_widget.animating is True
+    assert stub.loading_widget.visibility_calls == []
+
+
+def test_discover_results_do_not_hide_update_spinner(qapp):
+    """A late Discover search result must not stop an update spinner."""
+    host = types.SimpleNamespace(
+        current_view="discover",
+        loading_context="discover",
+        _installing=True,
+        _operation_view="discover",
+        install_cancel_event=object(),
+        source_card=None,
+        search_results=[],
+        loading_widget=_FakeWidget(),
+        _ensure_installed_index_async=lambda *a, **k: None,
+        _refresh_discover_results=lambda *a, **k: None,
+        _ensure_operation_spinner=lambda message=None: True,
+        _operation_refresh_finished=lambda final=True: None,
+    )
+    host.loading_widget.setVisible(True)
+    host.loading_widget.start_animation()
+    host.loading_widget.visibility_calls.clear()
+
+    _SearchMixin.display_discover_results(host, [_pkg("neofetch", "AUR")])
+
+    assert host.search_results == [_pkg("neofetch", "AUR")]
+    assert host.loading_widget.isHidden() is False
+    assert host.loading_widget.animating is True
+    assert host.loading_widget.visibility_calls == []
 
 
 def test_empty_refresh_does_not_claim_all_caught_up_during_update(qapp):

@@ -47,7 +47,8 @@ REPO_STATS_CACHE = os.path.join(
 _STATS_TTL = 24 * 60 * 60
 
 SECTION_LABELS = (
-    "New Features", "Bug Fixes", "Improvements", "Known Limitations")
+    "New Features", "Bug Fixes", "Improvements", "Security",
+    "Known Limitations")
 
 _VERSION_TOKEN_RE = re.compile(r"\d+")
 

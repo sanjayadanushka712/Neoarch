@@ -48,8 +48,10 @@ jobs:
 
     - name: Install Python dependencies
       run: |
-        python -m pip install --upgrade pip
-        pip install PyQt6 PyQt6-Qt6
+        # Hashes pin every wheel and --only-binary prevents pip from
+        # executing setup.py/build scripts from a source distribution.
+        python -m pip install --require-hashes --only-binary=:all: \
+          -r requirements-ci.txt
 
     - name: Run tests
       run: |
@@ -86,6 +88,6 @@ jobs:
 
     - name: Lint with flake8
       run: |
-        pip install flake8
+        # flake8 is already installed from requirements-ci.txt.
         flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
         flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics

@@ -57,6 +57,19 @@ def test_command_worker_streams_stderr_live():
     assert any('100% done' in s for s in outputs)
 
 
+def test_command_worker_strips_ansi_from_error_output():
+    """pacman colourises stderr; raw escape codes must not reach the console."""
+    w = CommandWorker(['sh', '-c',
+                       "printf '\\033[1;31merror: failed retrieving file\\033[0m\\n' 1>&2; exit 1"])
+    errors = []
+    w.error.connect(errors.append)
+    w.run()
+    text = ''.join(errors)
+    assert 'failed retrieving file' in text
+    assert '\033' not in text
+    assert '[1;31m' not in text
+
+
 def test_package_loader_emits_packages_loaded():
     w = PackageLoaderWorker(['sh', '-c', "printf 'pkg 1.0\\n'"])
     received = []

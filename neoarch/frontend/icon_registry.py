@@ -27,6 +27,7 @@ __all__ = [
     "brand_icon_path",
     "brand_icon_candidates",
     "brand_logo_path",
+    "notification_icon_path",
     "set_brand_assets",
     "set_brand_pro",
     "has_icon",
@@ -246,6 +247,19 @@ def brand_logo_path() -> str:
     name = _brand_logo or "app/logo"
     path = icon_path(name)
     return path if os.path.exists(path) else icon_path("app/logo")
+
+
+def notification_icon_path() -> str:
+    """Return the NeoArch logo used as the icon for system notifications.
+
+    Prefer the square themed app icon (what users recognise as the NeoArch
+    logo), then the horizontal logo and the bundled fallback. Desktop
+    notifications must not fall back to a generic system icon.
+    """
+    for path in (brand_icon_path(), brand_logo_path(), icon_path("app/icon")):
+        if os.path.isfile(path):
+            return path
+    return brand_icon_path()
 
 
 def has_icon(name: str) -> bool:

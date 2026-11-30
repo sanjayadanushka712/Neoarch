@@ -1,5 +1,6 @@
 """Tests for tray lifecycle, close-to-tray, and --minimized startup."""
 
+import subprocess
 from types import SimpleNamespace
 
 import pytest
@@ -33,7 +34,7 @@ class _FakeTray:
         self.hidden += 1
 
     def showMessage(self, title, message, icon, timeout):
-        self.messages.append((title, message, timeout))
+        self.messages.append((title, message, icon, timeout))
 
 
 def test_cli_parses_minimized_flags():
@@ -49,8 +50,8 @@ def test_tray_lifecycle_defaults_are_opt_in():
 
 
 def test_close_to_tray_requires_setting_and_visible_tray():
-    fake = SimpleNamespace(
-        settings={"close_to_tray": True}, tray_icon=_FakeTray())
+    fake = SimpleNamespace(settings={"close_to_tray": True}, tray_icon=_FakeTray())
+    fake.tray_is_active = lambda: ArchPkgManagerUniGetUI.tray_is_active(fake)
     assert ArchPkgManagerUniGetUI.close_to_tray_active(fake) is True
 
     fake.settings["close_to_tray"] = False
@@ -61,15 +62,80 @@ def test_close_to_tray_requires_setting_and_visible_tray():
     assert ArchPkgManagerUniGetUI.close_to_tray_active(fake) is False
 
 
-def test_tray_notice_is_shown_once():
+def test_tray_notice_is_shown_once_with_custom_icon(qapp, monkeypatch):
+    from PyQt6.QtGui import QIcon
+
+    monkeypatch.setattr("shutil.which", lambda name: None)
     fake = SimpleNamespace(
-        _tray_notice_shown=False, tray_icon=_FakeTray())
+        _tray_notice_shown=False, tray_icon=_FakeTray(),
+        tray_is_active=lambda: True)
 
     ArchPkgManagerUniGetUI.show_tray_notice(fake)
     ArchPkgManagerUniGetUI.show_tray_notice(fake)
 
     assert len(fake.tray_icon.messages) == 1
-    assert fake.tray_icon.messages[0][2] == 4000
+    title, text, icon, timeout = fake.tray_icon.messages[0]
+    assert title == "NeoArch is running"
+    assert isinstance(icon, QIcon)  # custom logo, not a generic MessageIcon
+    assert timeout == 4000
+
+
+def test_tray_notice_uses_logo_for_desktop_notification(monkeypatch):
+    from neoarch.frontend.icon_registry import notification_icon_path
+
+    calls = []
+
+    def _run(cmd, **kwargs):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/notify-send")
+    monkeypatch.setattr("subprocess.run", _run)
+
+    fake = SimpleNamespace(
+        _tray_notice_shown=False, tray_icon=_FakeTray(),
+        tray_is_active=lambda: True)
+
+    ArchPkgManagerUniGetUI.show_tray_notice(fake)
+
+    assert len(calls) == 1
+    cmd = calls[0]
+    assert cmd[:4] == ["notify-send", "-a", "NeoArch", "-i"]
+    assert cmd[4] == notification_icon_path()
+    assert cmd[5] == "NeoArch is running"
+    assert not fake.tray_icon.messages  # the logo-bearing desktop notice won
+
+
+def test_tray_notice_falls_back_to_qt_icon_when_daemon_missing(qapp, monkeypatch):
+    from PyQt6.QtGui import QIcon
+
+    def _run(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 1, "", "no daemon")
+
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/notify-send")
+    monkeypatch.setattr("subprocess.run", _run)
+
+    fake = SimpleNamespace(
+        _tray_notice_shown=False, tray_icon=_FakeTray(),
+        tray_is_active=lambda: True)
+
+    ArchPkgManagerUniGetUI.show_tray_notice(fake)
+
+    assert len(fake.tray_icon.messages) == 1
+    assert isinstance(fake.tray_icon.messages[0][2], QIcon)
+
+
+def test_minimize_shows_tray_notice():
+    shown = []
+
+    fake = SimpleNamespace(tray_is_active=lambda: True,
+                           show_tray_notice=lambda: shown.append(True))
+    ArchPkgManagerUniGetUI._on_window_minimized(fake)
+    assert shown == [True]
+
+    fake.tray_is_active = lambda: False
+    ArchPkgManagerUniGetUI._on_window_minimized(fake)
+    assert shown == [True]
 
 
 def test_request_quit_bypasses_close_to_tray():

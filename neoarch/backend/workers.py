@@ -212,8 +212,10 @@ class CommandWorker(QObject):
 
         if process.returncode != 0:
             if err_raw:
+                # pacman colourises stderr (error: ...), so strip the escape
+                # sequences before showing the text in the in-app console.
                 self.error.emit(
-                    f"Error: {err_raw.decode('utf-8', errors='replace')}"
+                    "Error: " + strip_ansi(err_raw.decode('utf-8', errors='replace'))
                 )
             else:
                 self.error.emit(

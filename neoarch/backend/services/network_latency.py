@@ -1,10 +1,11 @@
 """Lightweight network latency measurement.
 
 Records latency for HTTP requests made through ``urllib.request.urlopen`` and
-``requests.get`` (patched by ``install()``), and periodically probes a stable
-endpoint (``start_probing()``) so the signal indicator reflects the real
-connection even while the app is idle. A failed request is recorded as a
-failure, which maps to the "no signal" state.
+``requests.get`` (patched by ``install()``), and periodically probes stable
+endpoints (``start_probing()``) so the signal indicator reflects the real
+connection even while the app is idle. Online/offline state is driven by
+actual HTTP reachability (which honours the configured proxy); raw socket
+checks are only a fast hint, never proof of an outage on their own.
 
 ``install()`` is idempotent and safe to call more than once.
 """
@@ -13,17 +14,24 @@ import os
 import socket
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
 _MAX_SAMPLES = 10
+# Rotate across independent endpoints: one blocked/slow site must not make a
+# working connection look offline.
 _PROBE_URL = "https://archlinux.org/"
+_PROBE_URLS = (_PROBE_URL, "https://example.com/", "https://1.1.1.1/")
 _PROBE_TIMEOUT = 5.0
 _CONSECUTIVE_FAILURES_THRESHOLD = 2
 _SOCKET_CHECK_TIMEOUT = 2.0
 _CONNECTIVITY_CHECK_INTERVAL = 1.0
 _SOCKET_DEBOUNCE_FAILURES = 3
 _HTTP_SUCCESS_FRESH_SECS = 60.0
+# Raw socket failures are only a hint. While a real HTTP request succeeded
+# recently, HTTP (which honours the configured proxy) is authoritative.
+_HTTP_SUCCESS_STALE_SECS = 120.0
 # Any of these reachable = internet up. Port 443 (not just 53) survives
 # networks that filter raw DNS egress, IPs from different providers
 # survive single-region outages, and a proxy-only setup is covered by the
@@ -96,6 +104,8 @@ class _Recorder:
 _recorder = _Recorder()
 
 _conn_state = {"online": True, "failures": 0, "last_http_success": 0.0}
+_probe_index = 0
+_probe_lock = threading.Lock()
 
 
 def record(seconds):
@@ -106,7 +116,7 @@ def record(seconds):
 
 
 def record_failure():
-    """Record a failed request, which maps to the "no signal" state."""
+    """Record a failed request (consecutive failures drop the signal bars)."""
     _recorder.record_failure()
 
 
@@ -126,8 +136,9 @@ def is_online():
     A successful HTTP request within the last ``_HTTP_SUCCESS_FRESH_SECS``
     is authoritative proof of connectivity (the socket check can miss
     proxy-only networks or filtered raw-DNS egress). Otherwise the cached
-    result of the background socket loop (see ``_connectivity_loop``) is
-    used. Safe to call from the UI thread on every tick.
+    result of the background socket loop (see ``_connectivity_tick``) is
+    used. That loop will not declare an outage while HTTP was reachable in
+    the last ``_HTTP_SUCCESS_STALE_SECS``. Safe to call on the UI thread.
     """
     if time.monotonic() - _conn_state["last_http_success"] < _HTTP_SUCCESS_FRESH_SECS:
         return True
@@ -135,10 +146,20 @@ def is_online():
 
 
 def _socket_check():
-    """Single TCP socket check against a set of fallback targets.
+    """Single TCP check against the path HTTP requests actually use.
 
-    Returns True if any target is reachable.
+    A proxy configured in Settings ▸ Proxy & Network is the egress for every
+    in-app request, so a working proxy means connectivity even when direct
+    egress to public IPs is filtered. Otherwise fall back to the public
+    targets (port 443 survives filtered raw DNS, multiple providers survive
+    a single-region outage). Returns True if any target is reachable.
     """
+    try:
+        from neoarch.backend.services import network
+        if network.proxy_enabled() and network.proxy_reachable():
+            return True
+    except Exception:
+        pass
     for host, port in _SOCKET_CHECK_TARGETS:
         try:
             sock = socket.create_connection(
@@ -152,22 +173,35 @@ def _socket_check():
     return False
 
 
+def _connectivity_tick():
+    """One connectivity sample, separated from the loop so it is testable.
+
+    ``_socket_check`` is deliberately only a hint: it never declares the
+    machine offline while a real HTTP request succeeded within
+    ``_HTTP_SUCCESS_STALE_SECS``. Proxy-only networks, captive portals and
+    filtered egress all fail raw TCP to public IPs while HTTP works, and
+    used to produce a false "No internet connection" notification.
+    """
+    if _socket_check():
+        _conn_state["failures"] = 0
+        _conn_state["online"] = True
+        return
+    _conn_state["failures"] += 1
+    http_recent = (time.monotonic() - _conn_state["last_http_success"]
+                   < _HTTP_SUCCESS_STALE_SECS)
+    if _conn_state["failures"] >= _SOCKET_DEBOUNCE_FAILURES and not http_recent:
+        _conn_state["online"] = False
+
+
 def _connectivity_loop():
     """Background thread that checks connectivity every second.
 
     Uses debounce: only transitions to offline after
-    ``_SOCKET_DEBOUNCE_FAILURES`` consecutive socket failures. Transitions
-    to online on the first success (instant restore).
+    ``_SOCKET_DEBOUNCE_FAILURES`` consecutive socket failures *and* no
+    recent HTTP success. Transitions to online on the first success.
     """
     while True:
-        reachable = _socket_check()
-        if reachable:
-            _conn_state["failures"] = 0
-            _conn_state["online"] = True
-        else:
-            _conn_state["failures"] += 1
-            if _conn_state["failures"] >= _SOCKET_DEBOUNCE_FAILURES:
-                _conn_state["online"] = False
+        _connectivity_tick()
         time.sleep(_CONNECTIVITY_CHECK_INTERVAL)
 
 
@@ -191,6 +225,15 @@ def probe(url=_PROBE_URL, timeout=_PROBE_TIMEOUT):
         pass
 
 
+def _next_probe_url():
+    """Return the next probe endpoint, cycling through ``_PROBE_URLS``."""
+    global _probe_index
+    with _probe_lock:
+        url = _PROBE_URLS[_probe_index % len(_PROBE_URLS)]
+        _probe_index += 1
+    return url
+
+
 def start_probing(interval=30.0):
     """Probe the connection periodically on a daemon thread.
 
@@ -206,7 +249,7 @@ def start_probing(interval=30.0):
     def _probe_loop():
         while True:
             try:
-                probe()
+                probe(_next_probe_url())
             except Exception:
                 pass
             time.sleep(interval)
@@ -228,6 +271,12 @@ def install():
         start = time.monotonic()
         try:
             result = _urlopen_original(*args, **kwargs)
+        except urllib.error.HTTPError as exc:
+            # A 4xx/5xx response still proves the connection works; counting
+            # it as a network failure drops the bars for a healthy link.
+            exc.close()
+            _recorder.record(time.monotonic() - start)
+            raise
         except Exception:
             _recorder.record_failure()
             raise
@@ -250,6 +299,10 @@ def install():
             start = time.monotonic()
             try:
                 result = _network_urlopen_original(*args, **kwargs)
+            except urllib.error.HTTPError as exc:
+                exc.close()
+                _recorder.record(time.monotonic() - start)
+                raise
             except Exception:
                 _recorder.record_failure()
                 raise

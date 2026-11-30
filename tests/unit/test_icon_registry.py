@@ -11,6 +11,7 @@ from neoarch.frontend.icon_registry import (
     brand_icon_path,
     brand_logo_path,
     icon_path,
+    notification_icon_path,
     render_icon,
     render_pixmap,
     set_brand_assets,
@@ -52,6 +53,19 @@ def test_status_and_brand_helpers():
     assert status_icon_path("high") == icon_path("status/high")
     assert brand_icon_path() in brand_icon_candidates()
     assert os.path.isfile(brand_icon_path())
+
+
+def test_notification_icon_is_the_neoarch_logo():
+    try:
+        set_brand_pro(False)
+        assert notification_icon_path() == brand_icon_path()
+        assert os.path.isfile(notification_icon_path())
+
+        set_brand_assets("app/icon-pro-evergreen", "app/logo-pro-evergreen")
+        assert notification_icon_path() == brand_icon_path()
+        assert Path(notification_icon_path()).name == "icon-pro-evergreen.png"
+    finally:
+        set_brand_assets()
 
 
 def test_pro_brand_icon_uses_themed_artwork():

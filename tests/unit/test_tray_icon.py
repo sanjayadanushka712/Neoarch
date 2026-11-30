@@ -127,12 +127,30 @@ def test_tray_activation_shows_window(qapp):
     tray.deleteLater()
 
 
-def test_tray_trigger_opens_themed_menu(qapp):
+def test_tray_left_click_opens_app(qapp):
     fake = _FakeApp()
     tray = TrayIcon(fake, APP_ICON)
     calls = []
     tray.show_menu = lambda: calls.append(True)
+
     tray._on_activated(tray.ActivationReason.Trigger)
+
+    assert fake.shown >= 1
+    assert calls == []
+    tray.deleteLater()
+
+
+def test_tray_right_click_opens_menu(qapp):
+    fake = _FakeApp()
+    tray = TrayIcon(fake, APP_ICON)
+    calls = []
+    tray.show_menu = lambda: calls.append(True)
+
+    tray._on_activated(tray.ActivationReason.Context)
+
     assert calls == [True]
+    assert fake.shown == 0
+    # The native context menu must stay set: on StatusNotifierItem trays the
+    # icon is not even interactive without one, and right-click shows it.
     assert tray.contextMenu() is tray.menu
     tray.deleteLater()

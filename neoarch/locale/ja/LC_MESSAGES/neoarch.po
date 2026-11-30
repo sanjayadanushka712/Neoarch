@@ -2741,8 +2741,8 @@ msgstr "次の実行"
 msgid "No cooldown"
 msgstr "クールダウンなし"
 
-msgid "Nothing is routed through a proxy by default. Pick HTTP, HTTPS or SOCKS5 to send package, AUR and Flatpak requests through one."
-msgstr "デフォルトでは何もプロキシを経由しません。HTTP、HTTPS、SOCKS5 を選ぶと、パッケージ、AUR、Flatpak のリクエストを経由させられます。"
+msgid "Nothing is routed through a proxy by default. HTTP and HTTPS apply to all requests; SOCKS5 is passed to child processes (in-app requests use a direct connection)."
+msgstr "既定では、すべて直接接続されます。HTTP と HTTPS はすべてのリクエストに適用されます。SOCKS5 は子プロセスに渡されます（アプリ内のリクエストは直接接続を使用します）。"
 
 msgid "OAuth tokens expire"
 msgstr "OAuth トークンは期限切れになる"
