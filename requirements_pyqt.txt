@@ -2,7 +2,7 @@ PyQt6==6.12.0
 requests
 keyring
 supabase>=2.0.0
-httpx>=0.28.1
+httpx>=0.29.0
 # description
 #comments
 # performance
