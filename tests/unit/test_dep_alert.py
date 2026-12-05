@@ -274,6 +274,72 @@ def test_diagnostics_first_visit_warns_then_mutes(monkeypatch, qapp):
     assert "\u2022 not installed" in labels
 
 
+def _tiered_catalog(pacman=True, checkupdates=False, snapshots=False):
+    return [
+        {"name": "pacman", "pkg": "pacman", "required": True, "tier": 0,
+         "feature": "core", "present": pacman, "probes": ["pacman"]},
+        {"name": "pacman-contrib", "pkg": "pacman-contrib", "required": False,
+         "tier": 1, "feature": "fresh updates",
+         "present": checkupdates, "probes": ["checkupdates"]},
+        {"name": "timeshift", "pkg": "timeshift", "required": False, "tier": 3,
+         "feature": "snapshots", "present": snapshots, "probes": ["timeshift"]},
+    ]
+
+
+def test_recommended_missing_alerts_even_after_seen(monkeypatch):
+    from neoarch.frontend.tokens import Colors
+
+    monkeypatch.setattr(
+        "neoarch.backend.sys_utils.get_dependency_catalog",
+        lambda: _tiered_catalog(checkupdates=False))
+    app = _make_app(seen=["pacman-contrib", "timeshift"])
+    app._update_dep_alert(["pacman-contrib", "timeshift"])
+    # Recommended is not muted by optional_deps_seen.
+    assert app._dep_missing == ["pacman-contrib"]
+    assert app._dep_optional_missing == []
+    assert app._about_dep_badge.visible is True
+    assert app.get_svg_icon.calls[-1][2] == Colors.RED
+    assert app.about_view.required == ["pacman-contrib"]
+
+
+def test_advanced_missing_never_alerts(monkeypatch):
+    monkeypatch.setattr(
+        "neoarch.backend.sys_utils.get_dependency_catalog",
+        lambda: _tiered_catalog(snapshots=False))
+    app = _make_app()
+    app._update_dep_alert(["timeshift"])
+    assert app._dep_missing == []
+    assert app._dep_optional_missing == []
+    assert app._about_dep_badge.visible is False
+
+
+def test_catalog_marks_checkupdates_recommended():
+    from neoarch.backend.sys_utils import (
+        dependency_tier, get_dependency_catalog)
+    catalog = {d["name"]: d for d in get_dependency_catalog()}
+    dep = catalog["pacman-contrib"]
+    assert dependency_tier(dep) == 1
+    assert dep["pkg"] == "pacman-contrib"
+    assert dep["probes"] == ["checkupdates"]
+    assert dependency_tier(catalog["fakeroot"]) == 1
+    # Snapshot/toolchain extras must stay out of the nagging tiers.
+    assert dependency_tier(catalog["timeshift"]) == 3
+    assert dependency_tier(catalog["cargo"]) == 3
+
+
+def test_missing_helpers_split_by_tier(monkeypatch):
+    from neoarch.backend import sys_utils
+
+    monkeypatch.setattr(
+        sys_utils, "get_dependency_catalog",
+        lambda: _tiered_catalog(pacman=False, checkupdates=False,
+                                snapshots=False))
+    assert sys_utils.get_missing_required() == ["pacman"]
+    assert sys_utils.get_missing_recommended() == ["pacman-contrib"]
+    assert sys_utils.get_missing_optional() == []
+    assert sys_utils.get_missing_critical() == ["pacman", "pacman-contrib"]
+
+
 def test_alert_nav_button_dot_states(qapp):
     from neoarch.frontend.tokens import Colors
     from neoarch.frontend.components.about_tab import _AlertNavButton

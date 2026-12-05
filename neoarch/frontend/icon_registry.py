@@ -10,18 +10,21 @@ from __future__ import annotations
 
 import os
 from functools import lru_cache
+from pathlib import Path
 
 from PyQt6.QtCore import QRectF, Qt
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PyQt6.QtSvg import QSvgRenderer
 
 from neoarch.resources.paths import ICONS_DIR
+from neoarch.frontend import icon_packs
 
 __all__ = [
     "ICON_PATHS",
     "SOURCE_ICONS",
     "BRAND_ICON_CANDIDATES",
     "icon_path",
+    "clear_icon_cache",
     "source_icon_path",
     "status_icon_path",
     "brand_icon_path",
@@ -205,12 +208,17 @@ def set_brand_pro(enabled: bool) -> None:
 
 
 def icon_path(name: str) -> str:
-    """Return the absolute path for a logical icon name or relative path."""
+    """Return the absolute path for a logical icon name or relative path.
+
+    When an icon pack is active its file wins; missing files fall back to the
+    bundled set.  Absolute paths are returned untouched.
+    """
     if not name:
         return str(ICONS_DIR)
     if os.path.isabs(name):
         return name
-    return str(ICONS_DIR / ICON_PATHS.get(name, name))
+    return icon_packs.icon_pack_path(
+        icon_packs.active_icon_pack_id(), ICON_PATHS.get(name, name))
 
 
 def source_icon_path(source: str) -> str:
@@ -266,11 +274,47 @@ def has_icon(name: str) -> bool:
     return os.path.isfile(icon_path(name))
 
 
-@lru_cache(maxsize=512)
+def clear_icon_cache() -> None:
+    """Drop cached pixmaps so a new icon pack is picked up immediately."""
+    _render_pixmap_path.cache_clear()
+
+
+def _active_pack_tint(path: str) -> str | None:
+    """Default tint for a symbolic icon coming from a themed icon pack.
+
+    Bundled icons carry their own colors, so they stay untouched.  Packs that
+    declare ``"tint": "theme"`` are recolored with the theme even when a caller
+    forgets to pass an explicit color (Lucide uses ``currentColor`` and would
+    otherwise render black on dark themes).
+    """
+    try:
+        pack = icon_packs.get_icon_pack(icon_packs.active_icon_pack_id())
+        if not pack or pack.get("builtin") or pack.get("tint") != "theme":
+            return None
+        root = Path(pack["dir"]).resolve()
+        Path(path).resolve().relative_to(root)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    from neoarch.frontend.tokens import icon_tint
+
+    return icon_tint()
+
+
 def render_pixmap(name: str, size: int, color: str | None = None) -> QPixmap:
     """Render an icon to a square pixmap, tinting SVGs when ``color`` is set."""
     path = icon_path(name)
-    size = int(size)
+    if color is None:
+        color = _active_pack_tint(path)
+    return _render_pixmap_path(path, int(size), color)
+
+
+@lru_cache(maxsize=1024)
+def _render_pixmap_path(path: str, size: int, color: str | None) -> QPixmap:
+    """Cached renderer keyed by the resolved absolute path.
+
+    Keying on the path (not the logical name) means switching icon packs
+    cannot return a stale pixmap for a name that now points elsewhere.
+    """
     if not os.path.exists(path):
         return QPixmap()
 
@@ -301,11 +345,10 @@ def render_pixmap(name: str, size: int, color: str | None = None) -> QPixmap:
     )
 
 
-@lru_cache(maxsize=512)
 def render_icon(name: str, size: int, color: str | None = None) -> QIcon:
     """Render an icon to a ``QIcon``."""
     path = icon_path(name)
     if not path.lower().endswith(".svg"):
         return QIcon(path)
-    pixmap = render_pixmap(name, size, color)
+    pixmap = render_pixmap(path, size, color)
     return QIcon(pixmap) if not pixmap.isNull() else QIcon()

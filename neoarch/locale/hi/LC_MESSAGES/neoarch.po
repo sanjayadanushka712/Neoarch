@@ -3679,3 +3679,51 @@ msgstr "वॉलपेपर उपलब्ध नहीं है"
 
 msgid "The full wallpaper could not be downloaded. A preview will be used instead."
 msgstr "पूर्ण वॉलपेपर डाउनलोड नहीं हो सका। इसके बजाय एक पूर्वावलोकन का उपयोग किया जाएगा।"
+
+msgid "Advanced features"
+msgstr "उन्नत सुविधाएँ"
+
+msgid "Only missing"
+msgstr "केवल अनुपलब्ध"
+
+msgid "Optional features"
+msgstr "वैकल्पिक सुविधाएँ"
+
+msgid "Recommended"
+msgstr "अनुशंसित"
+
+msgid "Required"
+msgstr "आवश्यक"
+
+msgid "{count} missing — {rec} recommended (features still work, but some may be degraded)"
+msgstr "{count} अनुपलब्ध — {rec} अनुशंसित (सुविधाएँ अभी भी काम करती हैं, लेकिन कुछ घटी हुई हो सकती हैं)"
+
+msgid "{title}  ·  {missing} missing / {total}"
+msgstr "{title}  ·  {missing} अनुपलब्ध / {total}"
+
+msgid "{title}  ·  {total} installed"
+msgstr "{title}  ·  {total} स्थापित"
+
+msgid "{count} advanced extra(s) not installed"
+msgstr "{count} उन्नत अतिरिक्त पैकेज स्थापित नहीं हैं"
+
+msgid "Icon pack"
+msgstr "आइकन पैक"
+
+msgid "Automatic (follow theme)"
+msgstr "स्वतः (थीम का अनुसरण करें)"
+
+msgid "Icon style"
+msgstr "आइकन शैली"
+
+msgid "Recolors with the active theme. Packs missing an icon fall back to the bundled set."
+msgstr "सक्रिय थीम के रंग में रंगा जाता है। यदि पैक में कोई आइकन नहीं है तो बंडल किया गया सेट उपयोग होता है।"
+
+msgid "Preview"
+msgstr "पूर्वावलोकन"
+
+msgid "Reload icon packs"
+msgstr "आइकन पैक पुनः लोड करें"
+
+msgid "Follows the active theme: {name}"
+msgstr "सक्रिय थीम का अनुसरण करता है: {name}"

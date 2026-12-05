@@ -144,6 +144,31 @@ def test_doctor_counts_only_required_as_issues(monkeypatch, capsys):
     assert "Issues found" in out
 
 
+def test_doctor_recommended_missing_warns(monkeypatch, capsys):
+    catalog = [
+        {"name": "pacman", "pkg": "pacman", "required": True, "tier": 0,
+         "feature": "core", "present": True},
+        {"name": "pacman-contrib", "pkg": "pacman-contrib", "required": False,
+         "tier": 1, "feature": "fresh updates", "present": False},
+        {"name": "timeshift", "pkg": "timeshift", "required": False, "tier": 3,
+         "feature": "snapshots", "present": False},
+    ]
+    monkeypatch.setattr(
+        "neoarch.cli.sys_utils.get_dependency_catalog", lambda: catalog)
+    monkeypatch.setattr("neoarch.cli._list_pacman", lambda *a: [])
+    monkeypatch.setattr(
+        "neoarch.cli._run", lambda *a, **k: SimpleNamespace(stdout=""))
+    monkeypatch.setattr("neoarch.cli._list_backups", lambda: [])
+
+    cmd_doctor(SimpleNamespace(json=False))
+    out = capsys.readouterr().out
+
+    assert "[WARN] pacman-contrib (not installed)" in out
+    assert "[--] timeshift (not installed)" in out
+    assert "System mostly healthy" in out
+    assert "Issues found" not in out
+
+
 def test_config_roundtrip(tmp_path, monkeypatch):
     cfg = str(tmp_path / "config.json")
     monkeypatch.setattr("neoarch.cli._CONFIG_PATH", cfg)

@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (
     QGraphicsBlurEffect,
     QGraphicsPixmapItem,
     QGraphicsScene,
+    QWidget,
 )
 
 from neoarch.frontend import tokens
@@ -77,6 +78,41 @@ def _cover_pixmap(
     return result
 
 
+class _GlowOverlay(QWidget):
+    """Paint the theme glow rim above the frame's children.
+
+    The frame's own ``paintEvent`` runs before its child widgets, so a rim
+    drawn there is covered by the sidebar/content backgrounds. Painting it
+    from a transparent overlay layered on top keeps the rim uniform on every
+    side regardless of what the children paint.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+
+    def paintEvent(self, event):
+        if not tokens.WINDOW_GLOW:
+            return
+        radius = max(0.0, float(tokens.WINDOW_RADIUS))
+        width = max(0.5, float(tokens.WINDOW_GLOW_WIDTH))
+        rect = QRectF(self.rect()).adjusted(
+            width / 2, width / 2, -width / 2, -width / 2)
+        if rect.width() <= 0 or rect.height() <= 0:
+            return
+        border = QPainterPath()
+        border.addRoundedRect(rect, radius, radius)
+        color = qcolor(tokens.WINDOW_GLOW_COLOR or Colors.ACCENT_SOFT)
+        color.setAlphaF(color.alphaF() * float(tokens.WINDOW_GLOW_OPACITY))
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(color, width))
+        painter.drawPath(border)
+        painter.end()
+
+
 class AppWindowFrame(QFrame):
     """QFrame that paints an optional blurred wallpaper behind its children."""
 
@@ -87,6 +123,40 @@ class AppWindowFrame(QFrame):
         self._blurred: QPixmap | None = None
         self._cover_cache: QPixmap | None = None
         self._cover_key = None
+        self._glow_overlay = _GlowOverlay(self)
+        self._glow_overlay.setGeometry(self.rect())
+
+    def refresh_glow(self) -> None:
+        """Repaint the glow rim after the theme tokens change.
+
+        Child widgets are inset by the rim width so the translucent rim
+        composites over the frame's own background instead of being blended
+        with the sidebar/content colours underneath.
+        """
+        try:
+            width = max(0.5, float(tokens.WINDOW_GLOW_WIDTH))
+        except (TypeError, ValueError):
+            width = 1.0
+        pad = 0
+        if tokens.WINDOW_GLOW:
+            pad = int(width) + (1 if width > int(width) else 0)
+        layout = self.layout()
+        if layout is not None:
+            margins = layout.contentsMargins()
+            if (margins.left(), margins.top(), margins.right(),
+                    margins.bottom()) != (pad, pad, pad, pad):
+                layout.setContentsMargins(pad, pad, pad, pad)
+        overlay = getattr(self, "_glow_overlay", None)
+        if overlay is None:
+            return
+        overlay.setGeometry(self.rect())
+        overlay.setVisible(bool(tokens.WINDOW_GLOW))
+        overlay.raise_()
+        overlay.update()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.refresh_glow()
 
     def set_theme_background(self, background: dict | None) -> None:
         value = dict(background) if isinstance(background, dict) else None
@@ -182,15 +252,4 @@ class AppWindowFrame(QFrame):
             background.setAlphaF(background.alphaF() * window_opacity)
             painter.fillPath(path, background)
         painter.setClipping(False)
-        if tokens.WINDOW_GLOW:
-            color = qcolor(tokens.WINDOW_GLOW_COLOR or Colors.ACCENT_SOFT)
-            color.setAlphaF(color.alphaF() * tokens.WINDOW_GLOW_OPACITY)
-            width = max(0.5, float(tokens.WINDOW_GLOW_WIDTH))
-            inset = rect.adjusted(width / 2, width / 2,
-                                  -width / 2, -width / 2)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(color, width))
-            border = QPainterPath()
-            border.addRoundedRect(inset, radius, radius)
-            painter.drawPath(border)
         painter.end()

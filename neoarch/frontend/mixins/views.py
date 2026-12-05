@@ -116,15 +116,14 @@ class _ViewsMixin:
         self.move(x, y)
 
     def setup_ui(self):
-        # Outer container with margins for glow visibility
+        # The frame fills the whole window; the theme rim is painted inside
+        # its edge (by AppWindowFrame) rather than in a transparent outer gap.
         native = self._window_mode() == WINDOW_MODE_SYSTEM
-        glow = bool(self.settings.get('window_glow', False)) and not native
-        gm = 12 if glow else 0
         outer = QWidget()
         outer.setObjectName("appOuter")
         self.setCentralWidget(outer)
         outer_layout = QVBoxLayout(outer)
-        outer_layout.setContentsMargins(gm, gm, gm, gm)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
         outer_layout.setSpacing(0)
 
         # Content wrapper with glow border effect
@@ -4949,20 +4948,28 @@ class _ViewsMixin:
     def _update_dep_alert(self, missing):
         """Reflect missing dependencies on the About sidebar icon.
 
-        Required dependencies always alert. Optional integrations alert only
-        until the user has opened Diagnostics, then become neutral. Each new
-        optional integration re-arms the notice once.
+        Required and recommended dependencies always alert. Optional
+        integrations alert only until the user has opened Diagnostics, then
+        become neutral. Each new optional integration re-arms the notice
+        once. Advanced extras never alert.
         """
         try:
             missing = [m for m in (missing or []) if m]
         except Exception:
             missing = []
         try:
-            from neoarch.backend.sys_utils import get_dependency_catalog
-            required = {d["name"] for d in get_dependency_catalog()
-                        if d.get("required")}
+            from neoarch.backend.sys_utils import (
+                dependency_tier, get_dependency_catalog)
+            catalog = get_dependency_catalog()
+            # Required + recommended both deserve attention (red icon);
+            # optional integrations get the softer green notice; advanced
+            # extras never nag.
+            required = {d["name"] for d in catalog
+                        if dependency_tier(d) <= 1}
+            optional = {d["name"] for d in catalog
+                        if dependency_tier(d) == 2}
             self._dep_missing = [m for m in missing if m in required]
-            self._dep_optional_missing = [m for m in missing if m not in required]
+            self._dep_optional_missing = [m for m in missing if m in optional]
         except Exception:
             self._dep_missing = list(missing)
             self._dep_optional_missing = []

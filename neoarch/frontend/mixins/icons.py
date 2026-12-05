@@ -11,7 +11,9 @@ import subprocess
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QPixmap, QPainter, QIcon, QImage
 
-from neoarch.frontend.icon_registry import render_icon, render_pixmap, source_icon_path
+from neoarch.frontend.icon_registry import (
+    icon_path, render_icon, render_pixmap, source_icon_path,
+)
 from neoarch.frontend.tokens import Colors, Fonts, SourceColors, icon_tint
 
 
@@ -168,6 +170,40 @@ class _IconsMixin:
             }}
             """
         )
+
+    def _sync_icon_pack(self, theme_id=None):
+        """Apply the saved icon pack, following the theme when set to auto."""
+        try:
+            from neoarch.frontend import icon_packs
+            settings = getattr(self, 'settings', None) or {}
+            manager = getattr(self, '_theme_manager', None)
+            if theme_id is None and manager is not None:
+                theme_id = manager.current_id
+            resolved = icon_packs.resolve_icon_pack(
+                settings.get('icon_pack', icon_packs.AUTO_PACK_ID), theme_id)
+            return icon_packs.set_icon_pack(resolved)
+        except Exception:
+            return None
+
+    def _refresh_icon_caches(self):
+        """Drop per-widget icon caches after a theme or pack switch."""
+        try:
+            self._icon_cache = {}
+            self._source_icon_cache = {}
+            self._discover_name_icon = self.get_svg_icon(
+                icon_path("sources/packagename"), 20)
+            self._discover_version_icon = self.get_svg_icon(
+                icon_path("sources/version"), 18)
+        except Exception:
+            pass
+
+    def _on_icon_pack_changed(self):
+        """Apply the saved pack, drop cached icons, and rebuild the UI."""
+        self._sync_icon_pack()
+        self._refresh_icon_caches()
+        if getattr(self, '_ui_ready', False):
+            from PyQt6.QtCore import QTimer
+            QTimer.singleShot(0, self.rebuild_ui)
 
     def ensure_flathub_user_remote(self):
         try:

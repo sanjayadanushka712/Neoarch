@@ -14,8 +14,9 @@ from typing import List, Tuple, Optional
 
 __all__ = [
     "cmd_exists", "get_available_aur_helpers", "get_aur_helper",
-    "get_dependency_catalog", "get_missing_required",
-    "get_missing_optional", "get_missing_dependencies",
+    "get_dependency_catalog", "dependency_tier", "get_missing_required",
+    "get_missing_recommended", "get_missing_optional",
+    "get_missing_critical", "get_missing_dependencies",
     "get_missing_auth_tools", "check_aur_authentication_support",
     "check_db_lock", "suppress_missing", "clear_suppressed_missing",
     "ensure_cloud_venv", "is_cloud_venv_ready", "add_cloud_venv_to_path",
@@ -159,21 +160,58 @@ def get_aur_helper(preferred: Optional[str] = None) -> Optional[str]:
     return available[0]
 
 
+def dependency_tier(dep: dict) -> int:
+    """Visibility/severity tier for a catalog entry.
+
+    0 = required (the app cannot work), 1 = recommended (a feature works but
+    silently degrades without it), 2 = optional integration (a page/feature
+    is hidden), 3 = advanced/situational (snapshots, toolchains, extras).
+    Entries built before tiers existed fall back to required/optional.
+    """
+    tier = (dep or {}).get("tier")
+    if isinstance(tier, int):
+        return tier
+    return 0 if (dep or {}).get("required") else 2
+
+
+def _any_cmd(*names: str) -> bool:
+    """True when at least one of *names* is available."""
+    return any(cmd_exists(name) for name in names)
+
+
+def _mirror_tool_probes() -> Tuple[str, ...]:
+    """Mirror-ranking tools that fit the detected distribution profile."""
+    try:
+        from neoarch.backend.services.distro import current_profile
+        tools = current_profile().mirror_tools
+        if tools:
+            return tuple(tools)
+    except Exception:
+        pass
+    return ("reflector",)
+
+
 def get_dependency_catalog() -> List[dict]:
     """Return the full dependency catalog with live presence checks.
 
-    Each entry: {name, pkg, required, feature, present} where ``name``
-    is the install-facing identifier (also used by the setup flow),
-    ``pkg`` the pacman/pip package, ``feature`` what breaks without it.
+    Each entry: ``{name, pkg, required, feature, present, tier, probes}``
+    where ``name`` is the install-facing identifier (also used by the setup
+    flow), ``pkg`` the pacman/pip package, ``feature`` what it powers and
+    ``tier`` how prominently it should be shown (see :func:`dependency_tier`).
     """
     cat: List[dict] = []
 
-    def add(name, pkg, required, feature, present):
-        cat.append({"name": name, "pkg": pkg, "required": required,
-                    "feature": feature, "present": bool(present)})
+    def add(name, pkg, required, feature, present, tier=None, probes=None):
+        if tier is None:
+            tier = 0 if required else 2
+        cat.append({"name": name, "pkg": pkg, "required": bool(required),
+                    "feature": feature, "present": bool(present),
+                    "tier": int(tier), "probes": list(probes or [name])})
 
-    # Core — the app cannot function without these
+    # ── Tier 0: core — the app cannot function without these ──
     add("pacman", "pacman", True, "Package operations", cmd_exists("pacman"))
+    add("sudo", "sudo", True,
+        "Installing, updating and removing packages", cmd_exists("sudo"))
     add("git", "git", True, "AUR builds and Git projects", cmd_exists("git"))
 
     # Dependencies of bundled parsers — required at runtime
@@ -181,7 +219,24 @@ def get_dependency_catalog() -> List[dict]:
         "Secure XML parsing (news feed)",
         importlib.util.find_spec("defusedxml") is not None)
 
-    # Optional integrations — features degrade gracefully
+    # ── Tier 1: recommended — same feature, but silently degraded ──
+    # checkupdates syncs the DB in a temp dir (via fakeroot) so repo updates
+    # are fresh without root. Without it NeoArch falls back to the local
+    # `pacman -Qu`, which shows nothing until a terminal `pacman -Syu`.
+    add("pacman-contrib", "pacman-contrib", False,
+        "Fresh repository update checks without sudo (checkupdates)",
+        cmd_exists("checkupdates"), tier=1, probes=["checkupdates"])
+    add("fakeroot", "fakeroot", False,
+        "Required by checkupdates for rootless update checks",
+        cmd_exists("fakeroot"), tier=1)
+    add("yay or paru", "yay", False, "AUR updates and builds",
+        bool(get_available_aur_helpers()), tier=1,
+        probes=["yay", "paru", "trizen", "pikaur"])
+    add("curl", "curl", False,
+        "Network downloads, news and API access", cmd_exists("curl"),
+        tier=1)
+
+    # ── Tier 2: optional integrations — features degrade gracefully ──
     add("flatpak", "flatpak", False, "Flatpak page", cmd_exists("flatpak"))
     add("nodejs", "nodejs", False, "Discover page (npm)", cmd_exists("node"))
     add("npm", "npm", False, "Discover page (npm)", cmd_exists("npm"))
@@ -191,25 +246,40 @@ def get_dependency_catalog() -> List[dict]:
     add("fwupdmgr", "fwupd", False, "Firmware updates", cmd_exists("fwupdmgr"))
     add("gnome-keyring", "gnome-keyring", False,
         "Saving sudo password", cmd_exists("gnome-keyring-daemon"))
-    add("curl", "curl", False, "Network downloads", cmd_exists("curl"))
-    add("yay or paru", "yay", False, "AUR updates",
-        bool(get_available_aur_helpers()))
-
-    python_mods = {
-        "keyring": ("python-keyring", "Saving sudo password"),
-    }
-    for module, (pkg, feature) in python_mods.items():
-        add(pkg, pkg, False, feature,
-            importlib.util.find_spec(module) is not None)
-
+    add("python-keyring", "python-keyring", False,
+        "Saving sudo password",
+        importlib.util.find_spec("keyring") is not None)
     # Cloud sync: supabase lives in an app-owned venv (PEP 668 safe).
     add("python-supabase", "python-supabase", False, "Cloud sync",
         is_cloud_venv_ready())
 
+    # ── Tier 3: advanced/situational extras ──
+    mirror_probes = _mirror_tool_probes()
+    add(mirror_probes[0], mirror_probes[0], False,
+        "Mirror ranking (fastest mirrors)",
+        _any_cmd(*mirror_probes), tier=3, probes=list(mirror_probes))
+    add("timeshift", "timeshift", False, "Snapshots before updates",
+        _any_cmd("timeshift", "snapper"), tier=3,
+        probes=["timeshift", "snapper"])
+    add("btrfs-progs", "btrfs-progs", False, "BTRFS snapshots",
+        cmd_exists("btrfs"), tier=3)
+    add("libnotify", "libnotify", False, "Desktop notifications",
+        cmd_exists("notify-send"), tier=3, probes=["notify-send"])
+    add("xdg-utils", "xdg-utils", False, "Open files and links",
+        cmd_exists("xdg-open"), tier=3, probes=["xdg-open"])
+    add("make", "make", False, "Build AUR packages", cmd_exists("make"),
+        tier=3)
+    add("go", "go", False, "Build Go AUR packages", cmd_exists("go"), tier=3)
+    add("cargo", "rust", False, "Build Rust AUR packages", cmd_exists("cargo"),
+        tier=3)
+    add("bleachbit", "bleachbit", False, "Deep system cleanup",
+        cmd_exists("bleachbit"), tier=3)
+
     # Test hook: NEOARCH_FAKE_MISSING="a,b" simulates absent dependencies
     fake = os.environ.get("NEOARCH_FAKE_MISSING", "")
     for name in [n.strip() for n in fake.split(",") if n.strip()]:
-        add(name, name, False, "Simulated missing dependency (test)", False)
+        add(name, name, False, "Simulated missing dependency (test)", False,
+            tier=2)
 
     return cat
 
@@ -234,11 +304,30 @@ def resolve_pkg_names(names):
     return [cat.get(n, n) for n in names]
 
 
-def get_missing_required() -> List[str]:
-    """Names of required dependencies that are missing."""
+def _missing_by_tier(tiers) -> List[str]:
+    """Names of missing catalog entries whose tier is in *tiers*."""
     return [d["name"] for d in get_dependency_catalog()
-            if d["required"] and not d["present"]
+            if dependency_tier(d) in tiers and not d["present"]
             and d["name"] not in _SUPPRESSED_MISSING]
+
+
+def get_missing_required() -> List[str]:
+    """Names of required (tier 0) dependencies that are missing."""
+    return _missing_by_tier({0})
+
+
+def get_missing_recommended() -> List[str]:
+    """Names of recommended (tier 1) dependencies that are missing.
+
+    These do not stop the app from starting, but silently degrade a feature
+    (for example, repo updates fall back to the local, possibly stale DB).
+    """
+    return _missing_by_tier({1})
+
+
+def get_missing_critical() -> List[str]:
+    """Required plus recommended dependencies that are missing."""
+    return _missing_by_tier({0, 1})
 
 
 def fake_missing_active() -> bool:
@@ -287,14 +376,12 @@ def pipx_source_enabled() -> bool:
 
 
 def get_missing_optional() -> List[str]:
-    """Names of optional integrations that are missing."""
-    return [d["name"] for d in get_dependency_catalog()
-            if not d["required"] and not d["present"]
-            and d["name"] not in _SUPPRESSED_MISSING]
+    """Names of optional (tier 2) integrations that are missing."""
+    return _missing_by_tier({2})
 
 
 def get_missing_dependencies() -> List[str]:
-    """Check for missing system dependencies and return their names."""
+    """Every missing dependency (required, recommended and optional)."""
     # Keyring needs a running SecretService backend to persist sudo creds.
     # A stopped/locked daemon cannot be fixed by pacman, so try starting it
     # quietly instead of flagging an installable package (that looped forever).
@@ -302,7 +389,7 @@ def get_missing_dependencies() -> List[str]:
         if not _keyring_usable():
             _start_secret_service()
 
-    return get_missing_required() + get_missing_optional()
+    return _missing_by_tier({0, 1, 2, 3})
 
 
 def _keyring_usable() -> bool:

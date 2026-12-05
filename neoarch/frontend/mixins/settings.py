@@ -352,14 +352,18 @@ class _SettingsMixin:
         if outer is not None:
             lay = outer.layout()
             if lay is not None:
-                m = 12 if tokens.WINDOW_GLOW else 0
-                lay.setContentsMargins(m, m, m, m)
+                # The frame fills the window; the rim lives inside it.
+                lay.setContentsMargins(0, 0, 0, 0)
 
         tokens.rebuild_stylesheet()
         self.setStyleSheet(tokens.DARK_STYLESHEET)
         frame = self.__dict__.get('_app_window_frame')
         if frame is not None:
-            frame.update()
+            refresh = getattr(frame, 'refresh_glow', None)
+            if refresh is not None:
+                refresh()
+            else:
+                frame.update()
 
     def preview_window_effects(self):
         """Update only the window frame while a slider is being dragged."""
@@ -368,7 +372,11 @@ class _SettingsMixin:
             return
         frame = self.__dict__.get('_app_window_frame')
         if frame is not None:
-            frame.update()
+            refresh = getattr(frame, 'refresh_glow', None)
+            if refresh is not None:
+                refresh()
+            else:
+                frame.update()
 
     def export_settings(self):
         return settings_service.export_settings(self)

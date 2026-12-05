@@ -62,16 +62,25 @@ class _AuthMixin:
             self.log(f"[test] Simulating missing dependencies: {_fake}")
         try:
             missing_required = sys_utils.get_missing_required()
+            missing_recommended = sys_utils.get_missing_recommended()
             missing_optional = sys_utils.get_missing_optional()
         except Exception as e:
             self.log(f"Dependency check failed: {e}")
             return
 
-        self._update_dep_alert(missing_required + missing_optional)
+        self._update_dep_alert(
+            missing_required + missing_recommended + missing_optional)
 
-        if not missing_required and not missing_optional:
+        if not missing_required and not missing_recommended and not missing_optional:
             self.log("All required dependencies present")
             return
+
+        if missing_recommended:
+            self.log(
+                "Recommended components missing: "
+                f"{', '.join(missing_recommended)} "
+                "(features still work, but may be degraded; "
+                "see About > Diagnostics)")
 
         if missing_optional:
             self.log(

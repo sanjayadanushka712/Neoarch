@@ -149,6 +149,8 @@ class ArchPkgManagerUniGetUI(_ViewsMixin, _OperationsMixin, _BundlesMixin, _Sear
             set_language(self.settings.get('culture') or detect_system_language() or 'en')
         except Exception:
             pass
+        # Resolve the saved icon pack (or the active theme's preferred pack)
+        self._sync_icon_pack()
         # Plugins runtime
         self.plugins = []
         self.plugin_timer = QTimer()
@@ -421,6 +423,8 @@ class ArchPkgManagerUniGetUI(_ViewsMixin, _OperationsMixin, _BundlesMixin, _Sear
     def _on_theme_changed(self, theme_id):
         """Reapply the stylesheet and rebuild widgets that cache colors."""
         from neoarch.frontend import tokens
+        self._sync_icon_pack(theme_id)
+        self._refresh_icon_caches()
         self._sync_theme_background()
         self._sync_brand_icon()
         self.apply_window_effects()
@@ -556,6 +560,17 @@ class ArchPkgManagerUniGetUI(_ViewsMixin, _OperationsMixin, _BundlesMixin, _Sear
             except Exception:
                 pass
         self.close()
+        # Closing a window that was already hidden (close-to-tray) does not
+        # trigger Qt's lastWindowClosed -> quit path, so the event loop would
+        # keep the process alive with no visible window or tray icon.  Quit
+        # the application explicitly instead of relying on that heuristic.
+        try:
+            from PyQt6.QtWidgets import QApplication
+            app = QApplication.instance()
+            if app is not None:
+                app.quit()
+        except Exception:
+            pass
 
     def closeEvent(self, event):
         if not getattr(self, '_force_quit', False) and self.close_to_tray_active():

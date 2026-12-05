@@ -26,8 +26,8 @@ from PyQt6.QtGui import (
     QPainterPath, QPen, QRadialGradient,
 )
 
-from neoarch.frontend.icon_registry import icon_path
-from neoarch.frontend.tokens import Colors, Fonts, Radii, qcolor
+from neoarch.frontend.icon_registry import icon_path, render_pixmap
+from neoarch.frontend.tokens import Colors, Fonts, Radii, icon_tint, qcolor
 from neoarch.frontend.styles import Styles
 from neoarch.backend.services.i18n import _
 from neoarch.backend.services.history import read_history, history_stats
@@ -527,7 +527,7 @@ class _Badge(QWidget):
 
         history_icon_path = icon_path("history")
         if os.path.exists(history_icon_path):
-            pm = QIcon(history_icon_path).pixmap(30, 30)
+            pm = render_pixmap(history_icon_path, 30, icon_tint())
             p.drawPixmap(int(cx - 15), int(cy - 15), pm)
         p.end()
 
@@ -640,7 +640,8 @@ class HistoryTab(QWidget):
         self.refresh_btn.setToolTip(_("Refresh"))
         refresh_icon_path = icon_path("ui/refresh")
         if os.path.exists(refresh_icon_path):
-            self.refresh_btn.setIcon(QIcon(refresh_icon_path))
+            self.refresh_btn.setIcon(
+                QIcon(render_pixmap(refresh_icon_path, 16, icon_tint())))
         self.refresh_btn.setStyleSheet(f"""
             QPushButton {{
                 background: {Colors.SURFACE};

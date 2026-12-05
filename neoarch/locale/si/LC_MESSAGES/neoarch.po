@@ -3679,3 +3679,51 @@ msgstr "බිත්තිපත නොමැත"
 
 msgid "The full wallpaper could not be downloaded. A preview will be used instead."
 msgstr "සම්පූර්ණ බිත්තිපත බාගත කළ නොහැකි විය. ඒ වෙනුවට පෙරදසුනක් භාවිතා වේ."
+
+msgid "Advanced features"
+msgstr "උසස් විශේෂාංග"
+
+msgid "Only missing"
+msgstr "නොමැති දේ පමණි"
+
+msgid "Optional features"
+msgstr "විකල්ප විශේෂාංග"
+
+msgid "Recommended"
+msgstr "නිර්දේශිත"
+
+msgid "Required"
+msgstr "අවශ්‍ය"
+
+msgid "{count} missing — {rec} recommended (features still work, but some may be degraded)"
+msgstr "{count} නොමැත — {rec} නිර්දේශිත (විශේෂාංග තවමත් ක්‍රියා කරයි, නමුත් සමහරක් දුර්වල විය හැක)"
+
+msgid "{title}  ·  {missing} missing / {total}"
+msgstr "{title}  ·  {missing} නොමැත / {total}"
+
+msgid "{title}  ·  {total} installed"
+msgstr "{title}  ·  {total} ස්ථාපිතයි"
+
+msgid "{count} advanced extra(s) not installed"
+msgstr "{count} උසස් අමතර දෑ ස්ථාපිත නැත"
+
+msgid "Icon pack"
+msgstr "අයිකන ඇසුරුම"
+
+msgid "Automatic (follow theme)"
+msgstr "ස්වයංක්‍රීය (තේමාව අනුගමනය කරන්න)"
+
+msgid "Icon style"
+msgstr "අයිකන විලාසය"
+
+msgid "Recolors with the active theme. Packs missing an icon fall back to the bundled set."
+msgstr "සක්‍රීය තේමාවෙන් වර්ණ ගැන්වේ. ඇසුරුමේ අයිකනයක් නොමැති නම්, බැඳුනු කට්ටලය භාවිතා වේ."
+
+msgid "Preview"
+msgstr "පෙරදසුන"
+
+msgid "Reload icon packs"
+msgstr "අයිකන ඇසුරුම් නැවත පූරණය කරන්න"
+
+msgid "Follows the active theme: {name}"
+msgstr "සක්‍රීය තේමාව අනුගමනය කරයි: {name}"

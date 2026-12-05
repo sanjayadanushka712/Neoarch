@@ -230,6 +230,31 @@ yay -S package-name
 pacman -Qi conflicting-package
 ```
 
+### Updates Page Shows Nothing but `pacman -Syu` Does
+
+**Symptom:** The terminal lists upgrades, but NeoArch's Updates page is empty
+until you run `pacman -Syu` manually.
+
+**Cause:** NeoArch prefers `checkupdates` (from `pacman-contrib`) so it can
+refresh the package database without root. When `checkupdates` or `fakeroot`
+is missing, it falls back to `pacman -Qu`, which only reads the *last synced*
+database. If that database is stale, no updates are shown.
+
+**Solutions:**
+```bash
+# Install the rootless update checker (recommended)
+sudo pacman -S pacman-contrib fakeroot
+
+# Verify it works
+checkupdates --nocolor
+
+# Or refresh the local database manually (needs root)
+sudo pacman -Sy
+```
+
+You can also open **About → Diagnostics**, where `pacman-contrib` and
+`fakeroot` are listed under **Recommended**, with an Install button.
+
 ## Search & Discovery Issues
 
 ### Search Results Empty

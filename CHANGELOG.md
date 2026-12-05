@@ -10,6 +10,48 @@ dialog shows after an update.
 
 ---
 
+## Unreleased
+
+### New Features
+
+- **Selectable icon packs, with Lucide and Bootstrap bundled.** Appearance now
+  has an Icon pack card. Packs are symbolic SVGs tinted by the active theme,
+  partial packs fall back to the bundled NeoArch icons per file, and user packs
+  can be dropped into `~/.local/share/neoarch/iconpacks` or
+  `~/.config/neoarch/iconpacks`.
+
+### Bug Fixes
+
++- **Pro theme borders no longer break on the left and right edges.** The
++  glow rim was painted behind the sidebar, header and content widgets, so
++  opaque parts of the UI covered it and the border appeared dim or missing
++  on some sides. The rim is now drawn by a transparent overlay above the
++  children, and the children are inset by the rim width. Pro themes also no
++  longer leave a transparent 12px gap around the window.
+- **Quit from the tray now actually exits NeoArch.** With close-to-tray
+  enabled the window was already hidden, so closing it skipped Qt's
+  last-window-closed quit path and left an invisible process running. Quit
+  now terminates the event loop explicitly.
+- **Only one NeoArch instance can run at a time.** A second launch asks the
+  existing instance to restore its window and exits instead of stacking up
+  hidden background processes.
+- **Updates page no longer hides repository updates when `checkupdates` is
+  absent.** NeoArch detects `pacman-contrib` and `fakeroot` as recommended
+  dependencies and points to the fix instead of silently falling back to a
+  stale `pacman -Qu` database.
+
+### Improvements
+
+- **Diagnostics lists every dependency, grouped by importance.** Required,
+  Recommended, Optional features and Advanced features are collapsible
+  groups; advanced extras start collapsed and an "Only missing" filter is
+  available.
+- **`neoarch doctor` distinguishes recommended from optional.** Missing
+  recommended packages show `WARN`, advanced extras stay informational, and
+  only required failures count as issues.
+- **Packaging metadata covers the full optional surface** — `pacman-contrib`,
+  `fakeroot`, `curl`, pipx, Docker, firmware, snapshots, toolchains and more.
+
 ## 3.9.0 — 2026-11-30
 
 ### Bug Fixes

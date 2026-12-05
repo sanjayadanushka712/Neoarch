@@ -3679,3 +3679,51 @@ msgstr "Duvar kağıdı kullanılamıyor"
 
 msgid "The full wallpaper could not be downloaded. A preview will be used instead."
 msgstr "Tam duvar kağıdı indirilemedi. Bunun yerine bir önizleme kullanılacak."
+
+msgid "Advanced features"
+msgstr "Gelişmiş özellikler"
+
+msgid "Only missing"
+msgstr "Yalnızca eksikler"
+
+msgid "Optional features"
+msgstr "İsteğe bağlı özellikler"
+
+msgid "Recommended"
+msgstr "Önerilen"
+
+msgid "Required"
+msgstr "Gerekli"
+
+msgid "{count} missing — {rec} recommended (features still work, but some may be degraded)"
+msgstr "{count} eksik — {rec} önerilen (özellikler çalışmaya devam eder, ancak bazıları kısıtlı olabilir)"
+
+msgid "{title}  ·  {missing} missing / {total}"
+msgstr "{title}  ·  {missing} eksik / {total}"
+
+msgid "{title}  ·  {total} installed"
+msgstr "{title}  ·  {total} kurulu"
+
+msgid "{count} advanced extra(s) not installed"
+msgstr "{count} gelişmiş ek yüklü değil"
+
+msgid "Icon pack"
+msgstr "Simge paketi"
+
+msgid "Automatic (follow theme)"
+msgstr "Otomatik (temayı takip et)"
+
+msgid "Icon style"
+msgstr "Simge stili"
+
+msgid "Recolors with the active theme. Packs missing an icon fall back to the bundled set."
+msgstr "Etkin temayla renklendirilir. Pakette bir simge eksikse paketlenmiş küme kullanılır."
+
+msgid "Preview"
+msgstr "Önizleme"
+
+msgid "Reload icon packs"
+msgstr "Simge paketlerini yeniden yükle"
+
+msgid "Follows the active theme: {name}"
+msgstr "Etkin temayı takip eder: {name}"

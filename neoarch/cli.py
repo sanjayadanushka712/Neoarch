@@ -973,15 +973,24 @@ def cmd_doctor(args) -> None:
     checks: List[Dict] = []
     for dep in sys_utils.get_dependency_catalog():
         present = bool(dep.get("present"))
-        required = bool(dep.get("required"))
-        status = "ok" if present else ("fail" if required else "skip")
+        tier = sys_utils.dependency_tier(dep)
+        required = tier == 0
+        if present:
+            status = "ok"
+        elif tier == 0:
+            status = "fail"
+        elif tier == 1:
+            status = "warn"
+        else:
+            status = "skip"
         checks.append({
             "check": dep["name"],
             "ok": present,
-            "optional": not required,
+            "optional": tier >= 2,
+            "tier": tier,
             "status": status,
             "message": "" if present else (
-                "missing" if required else "not installed"),
+                "missing" if tier == 0 else "not installed"),
         })
     pkgs = _list_pacman(False, False, False)
     checks.append({"check": "installed packages", "ok": True, "message": str(len(pkgs))})
@@ -993,17 +1002,30 @@ def cmd_doctor(args) -> None:
     if args.json:
         print(json.dumps(checks, indent=2))
     else:
-        all_ok = True
+        has_fail = False
+        has_warn = False
         for c in checks:
-            if c.get("status") == "skip":
+            status = c.get("status")
+            if status == "skip":
                 mark = "--"
+            elif status == "fail":
+                mark = "FAIL"
+                has_fail = True
+            elif status == "warn":
+                mark = "WARN"
+                has_warn = True
             else:
-                mark = "ok" if c["ok"] else "FAIL"
-            if c.get("status") == "fail":
-                all_ok = False
+                mark = "ok" if c.get("ok") else "FAIL"
+                if not c.get("ok"):
+                    has_fail = True
             extra = f" ({c['message']})" if c.get("message") else ""
             print(f"[{mark}] {c['check']}{extra}")
-        print("System looks healthy." if all_ok else "Issues found — see FAIL entries above.")
+        if has_fail:
+            print("Issues found — see FAIL entries above.")
+        elif has_warn:
+            print("System mostly healthy — see WARN entries above.")
+        else:
+            print("System looks healthy.")
 
 
 # ── scan ──────────────────────────────────────────────────────────────────

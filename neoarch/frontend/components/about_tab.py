@@ -11,7 +11,7 @@ from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal, QSize
 from PyQt6.QtGui import QPixmap, QPainter, QPainterPath, QIcon
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QFrame, QScrollArea, QGridLayout,
+    QFrame, QScrollArea, QGridLayout, QCheckBox,
     QApplication, QStackedWidget,
 )
 
@@ -144,7 +144,8 @@ def _sponsor_row(sponsor, is_first):
         if icon_name:
             link_icon_path = icon_path(f"ui/{icon_name}")
             if os.path.exists(link_icon_path):
-                link.setIcon(QIcon(link_icon_path))
+                link.setIcon(
+                    QIcon(render_pixmap(link_icon_path, 15, Colors.TEXT_2)))
                 link.setIconSize(QSize(15, 15))
         row.addWidget(link, 0, Qt.AlignmentFlag.AlignTop)
     return row
@@ -1266,9 +1267,9 @@ class _DocumentationTab(QWidget):
 class _AlertNavButton(QPushButton):
     """Sidebar nav button with an optional alert dot.
 
-    ``set_alert`` accepts a state: ``"error"`` (required deps missing)
-    or ``"warn"`` (only optional components missing); anything else or
-    ``None``/``False`` hides the dot.
+    ``set_alert`` accepts a state: ``"error"`` (required or recommended
+    deps missing) or ``"warn"`` (only optional components missing);
+    anything else or ``None``/``False`` hides the dot.
     """
 
     _DOT_COLORS = {"error": Colors.RED, "warn": Colors.GREEN}
@@ -1439,6 +1440,11 @@ class _DiagnosticsTab(QWidget):
         dep_head.setSpacing(12)
         dep_head.addWidget(_card_title(_("Dependencies")))
         dep_head.addStretch()
+        self._only_missing_cb = QCheckBox(_("Only missing"))
+        self._only_missing_cb.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._only_missing_cb.toggled.connect(
+            lambda checked=False: self._refresh_deps())
+        dep_head.addWidget(self._only_missing_cb)
         refresh_btn = _secondary_btn(_("Refresh"), lambda: None)
         refresh_btn.clicked.disconnect()
         refresh_btn.clicked.connect(lambda checked=False: self._refresh_deps())
@@ -1464,7 +1470,7 @@ class _DiagnosticsTab(QWidget):
         rows_host.setStyleSheet("background: transparent;")
         self._deps_rows_scroll = _scroll_area()
         self._deps_rows_scroll.setWidget(rows_host)
-        self._deps_rows_scroll.setFixedHeight(190)
+        self._deps_rows_scroll.setFixedHeight(300)
         dpl.addWidget(self._deps_rows_scroll)
 
         # Live output so installs are visibly doing something
@@ -1625,7 +1631,7 @@ class _DiagnosticsTab(QWidget):
     def _refresh_deps(self):
         try:
             from neoarch.backend.sys_utils import (
-                get_dependency_catalog, fake_missing_active)
+                get_dependency_catalog, fake_missing_active, dependency_tier)
             catalog = get_dependency_catalog()
             simulated = fake_missing_active()
         except Exception as e:
@@ -1633,57 +1639,60 @@ class _DiagnosticsTab(QWidget):
             return
 
         seen_optional = self._seen_optional_deps()
+        only_missing = bool(
+            getattr(self, "_only_missing_cb", None)
+            and self._only_missing_cb.isChecked())
         self._clear_dep_rows()
+
         missing = []
+        installable_missing = []
         unseen_optional = []
         for dep in catalog:
-            present = dep["present"]
-            if not present:
+            tier = dependency_tier(dep)
+            if not dep["present"]:
                 missing.append(dep["name"])
-                if not dep["required"] and dep["name"] not in seen_optional:
+                # Advanced extras are installed individually, not by
+                # "Install All Missing", so a toolchain (go/rust/timeshift)
+                # is never pulled in unexpectedly.
+                if tier <= 2:
+                    installable_missing.append(dep["name"])
+                if tier == 2 and dep["name"] not in seen_optional:
                     unseen_optional.append(dep["name"])
-            row = QHBoxLayout()
-            row.setSpacing(12)
 
-            name_lbl = QLabel(dep["name"])
-            name_lbl.setFixedWidth(170)
-            name_lbl.setStyleSheet(
-                f"font-size: {Fonts.BASE}; font-weight: {Fonts.MEDIUM};"
-                f" color: {Colors.TEXT}; background: transparent;"
-                " border: none;")
-            row.addWidget(name_lbl)
+        titles = {
+            0: _("Required"),
+            1: _("Recommended"),
+            2: _("Optional features"),
+            3: _("Advanced features"),
+        }
+        for tier in (0, 1, 2, 3):
+            rows = [d for d in catalog
+                    if dependency_tier(d) == tier
+                    and (not only_missing or not d["present"])]
+            if rows:
+                self._add_dep_group(
+                    titles[tier], tier, rows, seen_optional,
+                    collapsed=(tier == 3))
 
-            feat_lbl = QLabel(dep["feature"])
-            feat_lbl.setStyleSheet(
-                f"font-size: {Fonts.BASE}; color: {Colors.TEXT_2};"
-                "background: transparent; border: none;")
-            row.addWidget(feat_lbl, 1)
-
-            if present:
-                row.addWidget(_StatusDot("ok"))
-            else:
-                if dep["required"]:
-                    status = "error"
-                elif dep["name"] in seen_optional:
-                    status = "optional"
-                else:
-                    status = "warn"
-                row.addWidget(_StatusDot(status))
-                install_btn = _secondary_btn(_("Install"), lambda: None)
-                install_btn.clicked.disconnect()
-                install_btn.clicked.connect(
-                    lambda checked=False, n=dep["name"]: self._install_missing([n]))
-                row.addWidget(install_btn)
-
-            self._deps_rows_layout.addLayout(row)
-
-        self._missing_deps = missing
+        self._missing_deps = installable_missing
         req_missing = [d["name"] for d in catalog
-                       if d["required"] and not d["present"]]
-        if not missing:
-            self._dep_summary.setText(_("All dependencies installed"))
+                       if dependency_tier(d) == 0 and not d["present"]]
+        rec_missing = [d["name"] for d in catalog
+                       if dependency_tier(d) == 1 and not d["present"]]
+        opt_missing = [d["name"] for d in catalog
+                       if dependency_tier(d) == 2 and not d["present"]]
+        core_missing = req_missing + rec_missing + opt_missing
+        if not core_missing:
+            if not missing:
+                self._dep_summary.setText(_("All dependencies installed"))
+                color = Colors.GREEN
+            else:
+                self._dep_summary.setText(
+                    _("{count} advanced extra(s) not installed").format(
+                        count=len(missing)))
+                color = Colors.TEXT_3
             self._dep_summary.setStyleSheet(
-                f"font-size: {Fonts.SM}; color: {Colors.GREEN};"
+                f"font-size: {Fonts.SM}; color: {color};"
                 f" font-weight: {Fonts.SEMI};"
                 "background: transparent; border: none;")
         elif req_missing:
@@ -1695,11 +1704,20 @@ class _DiagnosticsTab(QWidget):
                 f"font-size: {Fonts.SM}; color: {Colors.RED};"
                 f" font-weight: {Fonts.SEMI};"
                 "background: transparent; border: none;")
+        elif rec_missing:
+            self._dep_summary.setText(
+                _("{count} missing \u2014 {rec} recommended "
+                  "(features still work, but some may be degraded)").format(
+                      count=len(missing), rec=len(rec_missing)))
+            self._dep_summary.setStyleSheet(
+                f"font-size: {Fonts.SM}; color: {Colors.ORANGE};"
+                f" font-weight: {Fonts.SEMI};"
+                "background: transparent; border: none;")
         elif unseen_optional:
             self._dep_summary.setText(
                 _("{count} optional component(s) missing \u2014 "
                   "features above will stay hidden until installed").format(
-                      count=len(missing)))
+                      count=len(opt_missing)))
             self._dep_summary.setStyleSheet(
                 f"font-size: {Fonts.SM}; color: {Colors.ORANGE};"
                 f" font-weight: {Fonts.SEMI};"
@@ -1707,12 +1725,12 @@ class _DiagnosticsTab(QWidget):
         else:
             self._dep_summary.setText(
                 _("{count} optional integration(s) not installed").format(
-                    count=len(missing)))
+                    count=len(opt_missing)))
             self._dep_summary.setStyleSheet(
                 f"font-size: {Fonts.SM}; color: {Colors.TEXT_3};"
                 f" font-weight: {Fonts.MEDIUM};"
                 "background: transparent; border: none;")
-        self._install_all_btn.setEnabled(bool(missing))
+        self._install_all_btn.setEnabled(bool(installable_missing))
 
         if simulated and missing:
             self._dep_log_line(
@@ -1732,6 +1750,92 @@ class _DiagnosticsTab(QWidget):
                     pass
         if app is not None and hasattr(app, "_update_dep_alert"):
             app._update_dep_alert(missing)
+
+    def _add_dep_group(self, title, tier, rows, seen_optional,
+                       collapsed=False):
+        """Add a collapsible dependency group (header + rows)."""
+        missing_count = sum(1 for d in rows if not d["present"])
+        if missing_count:
+            label = _("{title}  \u00b7  {missing} missing / {total}").format(
+                title=title, missing=missing_count, total=len(rows))
+        else:
+            label = _("{title}  \u00b7  {total} installed").format(
+                title=title, total=len(rows))
+
+        header = QPushButton()
+        header.setCheckable(True)
+        header.setChecked(not collapsed)
+        header.setCursor(Qt.CursorShape.PointingHandCursor)
+        header.setStyleSheet(f"""
+            QPushButton {{
+                text-align: left;
+                border: none;
+                background: transparent;
+                padding: 6px 2px 2px 2px;
+                color: {Colors.TEXT};
+                font-size: {Fonts.SM};
+                font-weight: {Fonts.BOLD};
+            }}
+            QPushButton:hover {{ color: {Colors.ACCENT}; }}
+        """)
+
+        container = QWidget()
+        container.setStyleSheet("background: transparent;")
+        lay = QVBoxLayout(container)
+        lay.setContentsMargins(8, 0, 0, 4)
+        lay.setSpacing(6)
+        for dep in rows:
+            self._add_dep_row(lay, dep, tier, seen_optional)
+
+        def _sync(btn=header, box=container, text=label):
+            checked = btn.isChecked()
+            btn.setText(("\u25be " if checked else "\u25b8 ") + text)
+            box.setVisible(checked)
+
+        header.toggled.connect(lambda checked=False: _sync())
+        self._deps_rows_layout.addWidget(header)
+        self._deps_rows_layout.addWidget(container)
+        _sync()
+
+    def _add_dep_row(self, parent_layout, dep, tier, seen_optional):
+        """One dependency row: name, what it powers, status, Install."""
+        present = dep["present"]
+        row = QHBoxLayout()
+        row.setSpacing(12)
+
+        name_lbl = QLabel(dep["name"])
+        name_lbl.setFixedWidth(170)
+        name_lbl.setStyleSheet(
+            f"font-size: {Fonts.BASE}; font-weight: {Fonts.MEDIUM};"
+            f" color: {Colors.TEXT}; background: transparent;"
+            " border: none;")
+        row.addWidget(name_lbl)
+
+        feat_lbl = QLabel(dep["feature"])
+        feat_lbl.setStyleSheet(
+            f"font-size: {Fonts.BASE}; color: {Colors.TEXT_2};"
+            "background: transparent; border: none;")
+        row.addWidget(feat_lbl, 1)
+
+        if present:
+            row.addWidget(_StatusDot("ok"))
+        else:
+            if tier == 0:
+                status = "error"
+            elif tier == 1:
+                status = "warn"
+            elif tier == 2 and dep["name"] not in seen_optional:
+                status = "warn"
+            else:
+                status = "optional"
+            row.addWidget(_StatusDot(status))
+            install_btn = _secondary_btn(_("Install"), lambda: None)
+            install_btn.clicked.disconnect()
+            install_btn.clicked.connect(
+                lambda checked=False, n=dep["name"]: self._install_missing([n]))
+            row.addWidget(install_btn)
+
+        parent_layout.addLayout(row)
 
     def _install_missing(self, names=None):
         targets = list(names or self._missing_deps)
@@ -1988,7 +2092,7 @@ class _CommunityTab(QWidget):
             b.setFixedHeight(34)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             if button_icon and os.path.exists(button_icon):
-                b.setIcon(QIcon(button_icon))
+                b.setIcon(QIcon(render_pixmap(button_icon, 15, Colors.WHITE)))
                 b.setIconSize(QSize(15, 15))
             b.setStyleSheet(f"""
                 QPushButton {{
@@ -2064,9 +2168,10 @@ class AboutTab(QWidget):
     def set_dep_alert(self, required, optional=()):
         """Dot on the Diagnostics nav in the About sidebar.
 
-        Red when required dependencies are missing; green for optional
-        integrations the user has not seen yet. Once Diagnostics has shown
-        them, only newly missing optional integrations re-arm the dot.
+        Red when required or recommended dependencies are missing; green
+        for optional integrations the user has not seen yet. Once
+        Diagnostics has shown them, only newly missing optional integrations
+        re-arm the dot.
         """
         state = "error" if required else ("warn" if optional else None)
         if len(self._nav_btns) > 3:

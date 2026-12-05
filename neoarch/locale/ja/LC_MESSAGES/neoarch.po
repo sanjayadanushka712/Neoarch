@@ -3679,3 +3679,51 @@ msgstr "壁紙を利用できません"
 
 msgid "The full wallpaper could not be downloaded. A preview will be used instead."
 msgstr "完全な壁紙をダウンロードできませんでした。代わりにプレビューを使用します。"
+
+msgid "Advanced features"
+msgstr "詳細機能"
+
+msgid "Only missing"
+msgstr "不足分のみ"
+
+msgid "Optional features"
+msgstr "オプション機能"
+
+msgid "Recommended"
+msgstr "推奨"
+
+msgid "Required"
+msgstr "必須"
+
+msgid "{count} missing — {rec} recommended (features still work, but some may be degraded)"
+msgstr "{count} 個不足 — {rec} 個推奨（機能は動作しますが、一部が低下する場合があります）"
+
+msgid "{title}  ·  {missing} missing / {total}"
+msgstr "{title}  ·  {missing} 個不足 / {total}"
+
+msgid "{title}  ·  {total} installed"
+msgstr "{title}  ·  {total} 個インストール済み"
+
+msgid "{count} advanced extra(s) not installed"
+msgstr "{count} 個の詳細追加機能がインストールされていません"
+
+msgid "Icon pack"
+msgstr "アイコンパック"
+
+msgid "Automatic (follow theme)"
+msgstr "自動（テーマに合わせる）"
+
+msgid "Icon style"
+msgstr "アイコンスタイル"
+
+msgid "Recolors with the active theme. Packs missing an icon fall back to the bundled set."
+msgstr "アクティブなテーマで色付けされます。パックにアイコンがない場合は同梱セットを使用します。"
+
+msgid "Preview"
+msgstr "プレビュー"
+
+msgid "Reload icon packs"
+msgstr "アイコンパックを再読み込み"
+
+msgid "Follows the active theme: {name}"
+msgstr "アクティブなテーマに合わせる: {name}"

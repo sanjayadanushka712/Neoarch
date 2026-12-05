@@ -274,6 +274,8 @@ project (MIT).
 
 **Appearance**
 - Themes (Dark default; Lights, Nord, Dracula marked "Coming soon").
+- Icon packs (Lucide and Bootstrap bundled; follows the theme or pin one
+  explicitly).
 - Window frame: glow-border toggle, corner radius.
 
 **Auto Update**
@@ -313,6 +315,11 @@ project (MIT).
 
 - PyQt6 with a token-based dark theme stylesheet by default.
 - ThemeManager with `theme_changed` signals.
+- Symbolic icon packs tinted by the active theme. The bundled Lucide
+  (outline) and Bootstrap (solid) packs replace the main navigation and UI
+  icons; a pack only needs the SVGs it changes, and missing files (branding,
+  source badges, status) fall back to the NeoArch Classic set. User packs live
+  in `~/.local/share/neoarch/iconpacks/<id>/` with an `iconpack.json`.
 - Frameless translucent window with edge resizing (all edges/corners, resize
   watchdog for safety), rounded corners, optional glow border.
 - Sidebar navigation with icons, tooltips, and an updates-count badge.

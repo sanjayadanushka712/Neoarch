@@ -138,12 +138,23 @@ def test_minimize_shows_tray_notice():
     assert shown == [True]
 
 
-def test_request_quit_bypasses_close_to_tray():
+def test_request_quit_bypasses_close_to_tray(monkeypatch):
     fake = SimpleNamespace(
         _force_quit=False, tray_icon=_FakeTray(), closed=False)
 
     def _close():
         fake.closed = True
+
+    class _FakeApplication:
+        def __init__(self):
+            self.quit_calls = 0
+
+        def quit(self):
+            self.quit_calls += 1
+
+    instance = _FakeApplication()
+    monkeypatch.setattr(
+        QApplication, "instance", staticmethod(lambda: instance))
 
     fake.close = _close
     ArchPkgManagerUniGetUI.request_quit(fake)
@@ -151,6 +162,66 @@ def test_request_quit_bypasses_close_to_tray():
     assert fake._force_quit is True
     assert fake.tray_icon.hidden == 1
     assert fake.closed is True
+    # Closing an already-hidden window does not trigger lastWindowClosed, so
+    # request_quit must terminate the event loop explicitly.
+    assert instance.quit_calls == 1
+
+
+def test_single_instance_guard_allows_only_one_server(qapp, monkeypatch):
+    import uuid
+
+    from PyQt6.QtNetwork import QLocalServer
+
+    from neoarch import main as main_module
+
+    name = f"neoarch-test-{uuid.uuid4().hex}"
+    monkeypatch.setattr(main_module, "_INSTANCE_SERVER_NAME", name)
+
+    server = main_module._start_instance_server()
+    assert server is not None
+    try:
+        assert main_module._notify_running_instance() is True
+        assert main_module._start_instance_server() is None
+    finally:
+        server.close()
+        QLocalServer.removeServer(name)
+
+
+def test_second_launch_activates_the_existing_window(qapp, monkeypatch):
+    import uuid
+
+    from PyQt6.QtNetwork import QLocalServer
+
+    from neoarch import main as main_module
+
+    name = f"neoarch-test-{uuid.uuid4().hex}"
+    monkeypatch.setattr(main_module, "_INSTANCE_SERVER_NAME", name)
+
+    class _FakeWindow:
+        def __init__(self):
+            self.calls = []
+
+        def showNormal(self):
+            self.calls.append("showNormal")
+
+        def raise_(self):
+            self.calls.append("raise")
+
+        def activateWindow(self):
+            self.calls.append("activate")
+
+    server = main_module._start_instance_server()
+    assert server is not None
+    window = _FakeWindow()
+    try:
+        main_module._bind_instance_server(server, window)
+        assert main_module._notify_running_instance() is True
+        for _ in range(100):
+            qapp.processEvents()
+        assert window.calls == ["showNormal", "raise", "activate"]
+    finally:
+        server.close()
+        QLocalServer.removeServer(name)
 
 
 def test_tray_quit_uses_window_request_quit(qapp):

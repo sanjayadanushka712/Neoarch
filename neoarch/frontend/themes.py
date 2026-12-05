@@ -674,6 +674,7 @@ def _normalise(theme_id: str, raw: dict, base: dict | None) -> dict:
         "tier": tier if tier else "standard",
         "brand_icon": str(raw.get("brand_icon") or "").strip(),
         "brand_logo": str(raw.get("brand_logo") or "").strip(),
+        "icon_pack": str(raw.get("icon_pack") or "").strip(),
         "background": _normalise_background(raw.get("background")),
         "effects": _normalise_effects(raw.get("effects")),
         "colors": colors,

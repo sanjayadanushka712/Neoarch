@@ -3679,3 +3679,51 @@ msgstr "Hintergrundbild nicht verfügbar"
 
 msgid "The full wallpaper could not be downloaded. A preview will be used instead."
 msgstr "Das vollständige Hintergrundbild konnte nicht heruntergeladen werden. Stattdessen wird eine Vorschau verwendet."
+
+msgid "Advanced features"
+msgstr "Erweiterte Funktionen"
+
+msgid "Only missing"
+msgstr "Nur fehlende"
+
+msgid "Optional features"
+msgstr "Optionale Funktionen"
+
+msgid "Recommended"
+msgstr "Empfohlen"
+
+msgid "Required"
+msgstr "Erforderlich"
+
+msgid "{count} missing — {rec} recommended (features still work, but some may be degraded)"
+msgstr "{count} fehlen — {rec} empfohlen (Funktionen arbeiten weiter, können aber eingeschränkt sein)"
+
+msgid "{title}  ·  {missing} missing / {total}"
+msgstr "{title}  ·  {missing} fehlen / {total}"
+
+msgid "{title}  ·  {total} installed"
+msgstr "{title}  ·  {total} installiert"
+
+msgid "{count} advanced extra(s) not installed"
+msgstr "{count} erweiterte Zusatzpakete nicht installiert"
+
+msgid "Icon pack"
+msgstr "Icon-Paket"
+
+msgid "Automatic (follow theme)"
+msgstr "Automatisch (Design folgen)"
+
+msgid "Icon style"
+msgstr "Symbolstil"
+
+msgid "Recolors with the active theme. Packs missing an icon fall back to the bundled set."
+msgstr "Wird mit dem aktiven Design eingefärbt. Fehlt einem Paket ein Symbol, wird auf das mitgelieferte Set zurückgegriffen."
+
+msgid "Preview"
+msgstr "Vorschau"
+
+msgid "Reload icon packs"
+msgstr "Icon-Pakete neu laden"
+
+msgid "Follows the active theme: {name}"
+msgstr "Folgt dem aktiven Design: {name}"

@@ -3679,3 +3679,51 @@ msgstr "Papel de parede indisponível"
 
 msgid "The full wallpaper could not be downloaded. A preview will be used instead."
 msgstr "Não foi possível baixar o papel de parede completo. Uma pré-visualização será usada."
+
+msgid "Advanced features"
+msgstr "Recursos avançados"
+
+msgid "Only missing"
+msgstr "Apenas ausentes"
+
+msgid "Optional features"
+msgstr "Recursos opcionais"
+
+msgid "Recommended"
+msgstr "Recomendado"
+
+msgid "Required"
+msgstr "Obrigatório"
+
+msgid "{count} missing — {rec} recommended (features still work, but some may be degraded)"
+msgstr "{count} ausentes — {rec} recomendados (os recursos ainda funcionam, mas alguns podem estar degradados)"
+
+msgid "{title}  ·  {missing} missing / {total}"
+msgstr "{title}  ·  {missing} ausentes / {total}"
+
+msgid "{title}  ·  {total} installed"
+msgstr "{title}  ·  {total} instalados"
+
+msgid "{count} advanced extra(s) not installed"
+msgstr "{count} extras avançados não instalados"
+
+msgid "Icon pack"
+msgstr "Pacote de ícones"
+
+msgid "Automatic (follow theme)"
+msgstr "Automático (seguir tema)"
+
+msgid "Icon style"
+msgstr "Estilo dos ícones"
+
+msgid "Recolors with the active theme. Packs missing an icon fall back to the bundled set."
+msgstr "Colorido com o tema ativo. Se faltar um ícone no pacote, o conjunto incluído é usado."
+
+msgid "Preview"
+msgstr "Pré-visualização"
+
+msgid "Reload icon packs"
+msgstr "Recarregar pacotes de ícones"
+
+msgid "Follows the active theme: {name}"
+msgstr "Segue o tema ativo: {name}"

@@ -1,0 +1,9 @@
+{
+  "id": "bootstrap",
+  "name": "Bootstrap",
+  "description": "Solid 16px icons from Bootstrap Icons, tinted with the active theme.",
+  "author": "The Bootstrap Authors",
+  "license": "MIT",
+  "homepage": "https://icons.getbootstrap.com",
+  "tint": "theme"
+}

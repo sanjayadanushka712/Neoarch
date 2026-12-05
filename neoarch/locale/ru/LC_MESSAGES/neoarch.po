@@ -3679,3 +3679,51 @@ msgstr "Обои недоступны"
 
 msgid "The full wallpaper could not be downloaded. A preview will be used instead."
 msgstr "Не удалось загрузить полные обои. Вместо них будет использован предпросмотр."
+
+msgid "Advanced features"
+msgstr "Дополнительные функции"
+
+msgid "Only missing"
+msgstr "Только отсутствующие"
+
+msgid "Optional features"
+msgstr "Дополнительные компоненты"
+
+msgid "Recommended"
+msgstr "Рекомендуется"
+
+msgid "Required"
+msgstr "Обязательно"
+
+msgid "{count} missing — {rec} recommended (features still work, but some may be degraded)"
+msgstr "{count} отсутствует — {rec} рекомендуется (функции продолжают работать, но некоторые могут быть ограничены)"
+
+msgid "{title}  ·  {missing} missing / {total}"
+msgstr "{title}  ·  {missing} отсутствует / {total}"
+
+msgid "{title}  ·  {total} installed"
+msgstr "{title}  ·  установлено: {total}"
+
+msgid "{count} advanced extra(s) not installed"
+msgstr "{count} дополнительных пакетов не установлено"
+
+msgid "Icon pack"
+msgstr "Набор значков"
+
+msgid "Automatic (follow theme)"
+msgstr "Автоматически (по теме)"
+
+msgid "Icon style"
+msgstr "Стиль значков"
+
+msgid "Recolors with the active theme. Packs missing an icon fall back to the bundled set."
+msgstr "Окрашивается в цвета активной темы. Если в наборе нет значка, используется встроенный набор."
+
+msgid "Preview"
+msgstr "Предпросмотр"
+
+msgid "Reload icon packs"
+msgstr "Перезагрузить наборы значков"
+
+msgid "Follows the active theme: {name}"
+msgstr "Следует активной теме: {name}"

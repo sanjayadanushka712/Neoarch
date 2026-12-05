@@ -3752,3 +3752,51 @@ msgstr "Fondo de pantalla no disponible"
 
 msgid "The full wallpaper could not be downloaded. A preview will be used instead."
 msgstr "No se pudo descargar el fondo de pantalla completo. Se usará una vista previa."
+
+msgid "Advanced features"
+msgstr "Funciones avanzadas"
+
+msgid "Only missing"
+msgstr "Solo faltantes"
+
+msgid "Optional features"
+msgstr "Funciones opcionales"
+
+msgid "Recommended"
+msgstr "Recomendado"
+
+msgid "Required"
+msgstr "Obligatorio"
+
+msgid "{count} missing — {rec} recommended (features still work, but some may be degraded)"
+msgstr "{count} faltan — {rec} recomendados (las funciones siguen funcionando, pero algunas pueden estar degradadas)"
+
+msgid "{title}  ·  {missing} missing / {total}"
+msgstr "{title}  ·  faltan {missing} de {total}"
+
+msgid "{title}  ·  {total} installed"
+msgstr "{title}  ·  {total} instalados"
+
+msgid "{count} advanced extra(s) not installed"
+msgstr "{count} extras avanzados no instalados"
+
+msgid "Icon pack"
+msgstr "Paquete de iconos"
+
+msgid "Automatic (follow theme)"
+msgstr "Automático (seguir tema)"
+
+msgid "Icon style"
+msgstr "Estilo de iconos"
+
+msgid "Recolors with the active theme. Packs missing an icon fall back to the bundled set."
+msgstr "Se colorea con el tema activo. Si a un paquete le falta un icono, se usa el conjunto incluido."
+
+msgid "Preview"
+msgstr "Vista previa"
+
+msgid "Reload icon packs"
+msgstr "Recargar paquetes de iconos"
+
+msgid "Follows the active theme: {name}"
+msgstr "Sigue el tema activo: {name}"

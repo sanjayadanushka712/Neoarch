@@ -3679,3 +3679,51 @@ msgstr "壁纸不可用"
 
 msgid "The full wallpaper could not be downloaded. A preview will be used instead."
 msgstr "完整壁纸下载失败，将改用预览图。"
+
+msgid "Advanced features"
+msgstr "高级功能"
+
+msgid "Only missing"
+msgstr "仅显示缺失"
+
+msgid "Optional features"
+msgstr "可选功能"
+
+msgid "Recommended"
+msgstr "推荐"
+
+msgid "Required"
+msgstr "必需"
+
+msgid "{count} missing — {rec} recommended (features still work, but some may be degraded)"
+msgstr "{count} 个缺失 — 推荐 {rec} 个（功能仍可使用，但部分可能降级）"
+
+msgid "{title}  ·  {missing} missing / {total}"
+msgstr "{title}  ·  {missing} 个缺失 / {total}"
+
+msgid "{title}  ·  {total} installed"
+msgstr "{title}  ·  已安装 {total} 个"
+
+msgid "{count} advanced extra(s) not installed"
+msgstr "{count} 个高级附加项未安装"
+
+msgid "Icon pack"
+msgstr "图标包"
+
+msgid "Automatic (follow theme)"
+msgstr "自动（跟随主题）"
+
+msgid "Icon style"
+msgstr "图标样式"
+
+msgid "Recolors with the active theme. Packs missing an icon fall back to the bundled set."
+msgstr "使用当前主题着色。如果图标包缺少某个图标，则回退到内置图标集。"
+
+msgid "Preview"
+msgstr "预览"
+
+msgid "Reload icon packs"
+msgstr "重新加载图标包"
+
+msgid "Follows the active theme: {name}"
+msgstr "跟随当前主题：{name}"

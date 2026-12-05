@@ -3679,3 +3679,51 @@ msgstr "Fond d'écran indisponible"
 
 msgid "The full wallpaper could not be downloaded. A preview will be used instead."
 msgstr "Impossible de télécharger le fond d'écran complet. Un aperçu sera utilisé."
+
+msgid "Advanced features"
+msgstr "Fonctionnalités avancées"
+
+msgid "Only missing"
+msgstr "Uniquement manquants"
+
+msgid "Optional features"
+msgstr "Fonctionnalités optionnelles"
+
+msgid "Recommended"
+msgstr "Recommandé"
+
+msgid "Required"
+msgstr "Requis"
+
+msgid "{count} missing — {rec} recommended (features still work, but some may be degraded)"
+msgstr "{count} manquants — {rec} recommandés (les fonctionnalités fonctionnent toujours, mais certaines peuvent être dégradées)"
+
+msgid "{title}  ·  {missing} missing / {total}"
+msgstr "{title}  ·  {missing} manquants / {total}"
+
+msgid "{title}  ·  {total} installed"
+msgstr "{title}  ·  {total} installés"
+
+msgid "{count} advanced extra(s) not installed"
+msgstr "{count} extras avancés non installés"
+
+msgid "Icon pack"
+msgstr "Pack d’icônes"
+
+msgid "Automatic (follow theme)"
+msgstr "Automatique (suivre le thème)"
+
+msgid "Icon style"
+msgstr "Style des icônes"
+
+msgid "Recolors with the active theme. Packs missing an icon fall back to the bundled set."
+msgstr "Se colore avec le thème actif. Si une icône manque dans un pack, l’ensemble fourni est utilisé."
+
+msgid "Preview"
+msgstr "Aperçu"
+
+msgid "Reload icon packs"
+msgstr "Recharger les packs d’icônes"
+
+msgid "Follows the active theme: {name}"
+msgstr "Suit le thème actif : {name}"

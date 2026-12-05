@@ -48,6 +48,7 @@ DEFAULT_SETTINGS = {
     'accent_color': '#00BFAE',
     'font_size': 13,
     'source_accent_colors': True,
+    'icon_pack': 'auto',
     'window_glow': True,
     'window_glow_explicit': None,
     'window_radius': 8,

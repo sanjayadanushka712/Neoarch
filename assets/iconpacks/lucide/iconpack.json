@@ -1,0 +1,9 @@
+{
+  "id": "lucide",
+  "name": "Lucide",
+  "description": "Clean 24px outline icons, tinted with the active theme.",
+  "author": "Lucide Contributors",
+  "license": "ISC",
+  "homepage": "https://lucide.dev",
+  "tint": "theme"
+}

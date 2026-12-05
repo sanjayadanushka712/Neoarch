@@ -6,8 +6,10 @@ from PyQt6.QtCore import Qt, QRectF, QTimer
 from PyQt6.QtGui import QColor, QPainter, QPen, QPainterPath, QPixmap
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QLineEdit, QSlider,
+    QComboBox,
 )
 
+from neoarch.frontend import icon_packs
 from neoarch.frontend.icon_registry import render_pixmap
 from neoarch.frontend.tokens import Colors, Fonts, Radii, QSS, qcolor
 from neoarch.backend.services import pro_trials, theme_assets
@@ -424,6 +426,7 @@ class AppearanceSettingsWidget(QWidget):
             f" color: {Colors.TEXT}; border: none; background: transparent;")
         texts.addWidget(title)
 
+        subtitle = None
         if subtitle_text:
             subtitle = QLabel(subtitle_text)
             subtitle.setWordWrap(True)
@@ -431,6 +434,7 @@ class AppearanceSettingsWidget(QWidget):
                 f"font-size: {Fonts.SM}; color: {Colors.TEXT_2};"
                 " border: none; background: transparent;")
             texts.addWidget(subtitle)
+        row_widget._subtitle_label = subtitle
 
         row.addLayout(texts, 1)
         if control is not None:
@@ -600,6 +604,36 @@ class AppearanceSettingsWidget(QWidget):
             pro_card.setVisible(mode != WINDOW_MODE_SYSTEM)
             self.layout.addWidget(pro_card)
 
+        # ── Icon pack ──
+        icon_card, icon_layout = self._make_card(_("Icon pack"), _ICON_PALETTE)
+        selected_pack = str(
+            self.app.settings.get('icon_pack', icon_packs.AUTO_PACK_ID) or
+            icon_packs.AUTO_PACK_ID)
+        self._icon_pack_combo = QComboBox()
+        self._icon_pack_combo.setMinimumWidth(220)
+        self._populate_icon_pack_combo(selected_pack)
+        self._icon_pack_combo.currentIndexChanged.connect(
+            self._on_icon_pack_selected)
+        icon_layout.addWidget(self._row(
+            _("Icon style"),
+            _("Recolors with the active theme. Packs missing an icon fall "
+              "back to the bundled set."),
+            control=self._icon_pack_combo))
+
+        icon_layout.addWidget(self._sep())
+        summary_row = self._row(
+            _("Preview"), self._icon_pack_summary(selected_pack))
+        self._icon_pack_summary_label = summary_row._subtitle_label
+        preview, self._icon_pack_preview_labels = self._icon_pack_preview()
+        summary_row.layout().addWidget(
+            preview, 0, Qt.AlignmentFlag.AlignVCenter)
+        icon_layout.addWidget(summary_row)
+
+        icon_layout.addWidget(self._sep())
+        icon_layout.addWidget(
+            btn(_("Reload icon packs"), self._reload_icon_packs))
+        self.layout.addWidget(icon_card)
+
         # ── Window frame ──
         window_card, window_layout = self._make_card(_("Window frame"), _ICON_MONITOR)
 
@@ -750,6 +784,89 @@ class AppearanceSettingsWidget(QWidget):
 
     def _on_radius_released(self):
         self._save_window_effects()
+
+    def _icon_pack_summary(self, selected_pack):
+        manager = getattr(self.app, '_theme_manager', None)
+        theme_id = manager.current_id if manager else None
+        effective = icon_packs.resolve_icon_pack(selected_pack, theme_id)
+        pack = icon_packs.get_icon_pack(effective) or {}
+        name = str(pack.get("name") or effective)
+        if selected_pack == icon_packs.AUTO_PACK_ID:
+            name = _("Follows the active theme: {name}").format(name=name)
+        license_name = str(pack.get("license") or "").strip()
+        return f"{name} · {license_name}" if license_name else name
+
+    def _icon_pack_preview(self):
+        preview = QWidget()
+        preview.setStyleSheet("background: transparent;")
+        row = QHBoxLayout(preview)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        labels = []
+        for icon_name in (
+                "discover", "installed", "updates", "groups", "history"):
+            label = QLabel()
+            label.setProperty("icon_name", icon_name)
+            label.setPixmap(render_pixmap(icon_name, 18, Colors.TEXT))
+            label.setStyleSheet("background: transparent; border: none;")
+            row.addWidget(label)
+            labels.append(label)
+        return preview, labels
+
+    def _populate_icon_pack_combo(self, selected_pack):
+        combo = self._icon_pack_combo
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem(
+            _("Automatic (follow theme)"), icon_packs.AUTO_PACK_ID)
+        packs = icon_packs.available_icon_packs()
+        for pack_id in sorted(
+                packs,
+                key=lambda pid: str(packs[pid].get("name") or pid).lower()):
+            pack = packs[pack_id]
+            combo.addItem(str(pack.get("name") or pack_id), pack_id)
+        index = combo.findData(selected_pack)
+        combo.setCurrentIndex(index if index >= 0 else 0)
+        combo.blockSignals(False)
+
+    def _refresh_icon_pack_card(self):
+        """Update the preview and summary after a pack change."""
+        combo = getattr(self, '_icon_pack_combo', None)
+        if combo is None:
+            return
+        pack_id = combo.currentData() or icon_packs.AUTO_PACK_ID
+        summary = getattr(self, '_icon_pack_summary_label', None)
+        if summary is not None:
+            summary.setText(self._icon_pack_summary(pack_id))
+        for label in getattr(self, '_icon_pack_preview_labels', []):
+            icon_name = label.property("icon_name")
+            label.setPixmap(render_pixmap(icon_name, 18, Colors.TEXT))
+
+    def _on_icon_pack_selected(self, _index):
+        combo = getattr(self, '_icon_pack_combo', None)
+        if combo is None:
+            return
+        pack_id = combo.currentData() or icon_packs.AUTO_PACK_ID
+        self.app.update_setting('icon_pack', pack_id)
+        sync = getattr(self.app, '_on_icon_pack_changed', None)
+        if callable(sync):
+            sync()
+        self._refresh_icon_pack_card()
+
+    def _reload_icon_packs(self):
+        combo = getattr(self, '_icon_pack_combo', None)
+        selected = (combo.currentData() if combo is not None else None) \
+            or icon_packs.AUTO_PACK_ID
+        icon_packs.reload_icon_packs()
+        if combo is not None:
+            self._populate_icon_pack_combo(selected)
+            resolved = combo.currentData() or icon_packs.AUTO_PACK_ID
+            if resolved != selected:
+                self.app.update_setting('icon_pack', resolved)
+        sync = getattr(self.app, '_on_icon_pack_changed', None)
+        if callable(sync):
+            sync()
+        self._refresh_icon_pack_card()
 
     def _apply_window_mode(self, mode):
         setter = getattr(self.app, 'set_window_mode', None)

@@ -334,6 +334,34 @@ def test_free_pro_theme_still_applies(qapp):
     assert not app.messages
 
 
+def test_icon_pack_selector_lists_and_persists_packs(qapp):
+    from neoarch.frontend import icon_packs
+
+    app = _FakeApp(WINDOW_MODE_NEOARCH)
+    widget = AppearanceSettingsWidget(app)
+
+    combo = widget._icon_pack_combo
+    values = [combo.itemData(i) for i in range(combo.count())]
+    assert icon_packs.AUTO_PACK_ID in values
+    assert "lucide" in values
+    assert "bootstrap" in values
+
+    combo.setCurrentIndex(combo.findData("lucide"))
+
+    assert app.settings["icon_pack"] == "lucide"
+
+
+def test_reload_icon_packs_keeps_the_current_selection(qapp):
+    app = _FakeApp(WINDOW_MODE_NEOARCH)
+    app.settings["icon_pack"] = "lucide"
+    widget = AppearanceSettingsWidget(app)
+
+    widget._reload_icon_packs()
+
+    assert widget._icon_pack_combo.currentData() == "lucide"
+    assert widget._icon_pack_combo.findData("lucide") >= 0
+
+
 def test_glow_toggle_defaults_to_active_theme_effect(qapp):
     app = _FakeApp(WINDOW_MODE_NEOARCH)
     app._theme_manager.current_id = "neoarch-pro-endeavour"

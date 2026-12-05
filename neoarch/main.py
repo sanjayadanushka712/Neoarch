@@ -7,6 +7,83 @@ A modern Arch Linux package management frontend.
 import os
 import sys
 
+_USER_TAG = os.getuid() if hasattr(os, "getuid") else os.environ.get(
+    "USERNAME", "user")
+_INSTANCE_SERVER_NAME = f"neoarch-instance-{_USER_TAG}"
+
+
+def _notify_running_instance(timeout_ms=500):
+    """Ask an already running NeoArch to raise its window.
+
+    Returns ``True`` when another instance answered.  The single-instance
+    guard keeps repeated launches from stacking up hidden Python processes.
+    """
+    from PyQt6.QtNetwork import QLocalSocket
+
+    socket = QLocalSocket()
+    socket.connectToServer(_INSTANCE_SERVER_NAME)
+    if not socket.waitForConnected(timeout_ms):
+        return False
+    socket.write(b"show")
+    socket.flush()
+    socket.waitForBytesWritten(timeout_ms)
+    socket.disconnectFromServer()
+    return True
+
+
+def _start_instance_server():
+    """Listen for single-instance activation requests.
+
+    Returns ``None`` when another instance already owns the socket.
+    """
+    from PyQt6.QtNetwork import QLocalServer
+
+    server = QLocalServer()
+    if server.listen(_INSTANCE_SERVER_NAME):
+        return server
+    # Somebody may have won a simultaneous startup race.
+    if _notify_running_instance():
+        return None
+    # No live owner: clean up a stale socket left by a previous crash.
+    QLocalServer.removeServer(_INSTANCE_SERVER_NAME)
+    if server.listen(_INSTANCE_SERVER_NAME):
+        return server
+    return None
+
+
+def _activate_window(window):
+    """Restore and focus *window* from a second launch request."""
+    try:
+        window.showNormal()
+    except Exception:
+        try:
+            window.show()
+        except Exception:
+            pass
+    for method in ("raise_", "activateWindow"):
+        try:
+            getattr(window, method)()
+        except Exception:
+            pass
+
+
+def _bind_instance_server(server, window):
+    """Activate *window* whenever another NeoArch process starts."""
+    def _handle_connection():
+        while server.hasPendingConnections():
+            connection = server.nextPendingConnection()
+            if connection is not None:
+                try:
+                    connection.readAll()
+                except Exception:
+                    pass
+                connection.deleteLater()
+        _activate_window(window)
+
+    server.newConnection.connect(_handle_connection)
+    if server.hasPendingConnections():
+        _handle_connection()
+
 
 def _parse_args(argv):
     """Return (start_minimized, error) for the supported CLI options."""
@@ -46,7 +123,20 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
 
+    # Only one GUI instance may own the tray icon and settings.  A second
+    # launch asks the running instance to show itself and exits immediately.
+    instance_server = _start_instance_server()
+    if instance_server is None:
+        # Another instance may own the socket; ask it to show itself.  If the
+        # socket is simply unavailable, keep going without the guard rather
+        # than refusing to start.
+        if _notify_running_instance():
+            sys.exit(0)
+
     window = ArchPkgManagerUniGetUI()
+    if instance_server is not None:
+        window._instance_server = instance_server
+        _bind_instance_server(instance_server, window)
     start_hidden = minimized or bool(
         window.settings.get('start_minimized', False))
     if start_hidden and window.tray_icon is not None:
