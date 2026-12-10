@@ -746,9 +746,8 @@ class AppearanceSettingsWidget(QWidget):
         opacity = self._opacity_slider.value() / 100.0
         self.app.settings['window_radius'] = radius
         self.app.settings['window_opacity'] = opacity
-        save_fn = getattr(self.app, 'save_settings', None)
-        if callable(save_fn):
-            save_fn()
+        if callable(getattr(self.app, 'save_settings', None)):
+            self.app.save_settings()
         else:
             self._save_window_effects_via_settings()
 
