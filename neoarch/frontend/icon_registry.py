@@ -233,11 +233,11 @@ def status_icon_path(state: str) -> str:
 
 def brand_icon_candidates() -> list[str]:
     """Return brand/logo candidates in preference order."""
-    names = BRAND_ICON_CANDIDATES
+    names = list(BRAND_ICON_CANDIDATES)
     if _brand_icon:
-        names = (_brand_icon,) + names
+        names = [_brand_icon, *names]
     elif _brand_logo:
-        names = _BRAND_PRO_CANDIDATES + names
+        names = [*_BRAND_PRO_CANDIDATES, *names]
     return [icon_path(name) for name in names]
 
 
