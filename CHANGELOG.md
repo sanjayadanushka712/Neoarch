@@ -10,7 +10,7 @@ dialog shows after an update.
 
 ---
 
-## Unreleased
+## 4.0.0 — 2026-12-10
 
 ### New Features
 
@@ -22,12 +22,12 @@ dialog shows after an update.
 
 ### Bug Fixes
 
-+- **Pro theme borders no longer break on the left and right edges.** The
-+  glow rim was painted behind the sidebar, header and content widgets, so
-+  opaque parts of the UI covered it and the border appeared dim or missing
-+  on some sides. The rim is now drawn by a transparent overlay above the
-+  children, and the children are inset by the rim width. Pro themes also no
-+  longer leave a transparent 12px gap around the window.
+- **Pro theme borders no longer break on the left and right edges.** The
+  glow rim was painted behind the sidebar, header and content widgets, so
+  opaque parts of the UI covered it and the border appeared dim or missing
+  on some sides. The rim is now drawn by a transparent overlay above the
+  children, and the children are inset by the rim width. Pro themes also no
+  longer leave a transparent 12px gap around the window.
 - **Quit from the tray now actually exits NeoArch.** With close-to-tray
   enabled the window was already hidden, so closing it skipped Qt's
   last-window-closed quit path and left an invisible process running. Quit
@@ -39,6 +39,9 @@ dialog shows after an update.
   absent.** NeoArch detects `pacman-contrib` and `fakeroot` as recommended
   dependencies and points to the fix instead of silently falling back to a
   stale `pacman -Qu` database.
+- **PKGBUILD security scan catches quoted-arg sudo.** `sudo "$srcdir/..."` is
+  now flagged as privilege escalation even after quote stripping (ArchCanary
+  v0.1.38 case).
 
 ### Improvements
 
