@@ -323,7 +323,7 @@ def _system_palette_colors(base: dict) -> dict:
     return colors
 
 
-def _system_theme_data(resolved_id: str, base: dict | None) -> dict | None:
+def _system_theme_data(_resolved_id: str, base: dict | None) -> dict | None:
     """Return the virtual System theme with live OS colors."""
     if base is None:
         return None
@@ -807,13 +807,15 @@ class ThemeManager(QObject):
         from neoarch.backend.services.pro_trials import trial_status
         return trial_status(settings, theme_id)
 
-    def _resolve_theme_id(self, theme_id):
+    @staticmethod
+    def _resolve_theme_id(theme_id):
         if theme_id == SYSTEM_THEME_ID:
             resolved = system_theme_id()
             return resolved if resolved in THEMES else DARK_THEME_ID
         return theme_id
 
-    def _apply_font_tokens(self, theme_id):
+    @staticmethod
+    def _apply_font_tokens(theme_id):
         """Match the OS UI/fixed font in System mode; restore defaults else."""
         from neoarch.frontend import tokens
 
@@ -835,7 +837,8 @@ class ThemeManager(QObject):
                 continue
             setattr(tokens.Fonts, name, f"{max(8, round(size * scale))}px")
 
-    def _apply_metric_tokens(self, theme_id):
+    @staticmethod
+    def _apply_metric_tokens(theme_id):
         """Use platform-like radii, spacing, and scrollbars in System mode."""
         from neoarch.frontend import tokens
 

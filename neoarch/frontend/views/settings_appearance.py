@@ -850,8 +850,9 @@ class AppearanceSettingsWidget(QWidget):
         pack_id = combo.currentData() or icon_packs.AUTO_PACK_ID
         self.app.update_setting('icon_pack', pack_id)
         on_changed = getattr(self.app, '_on_icon_pack_changed', None)
-        if callable(on_changed):
-            on_changed()
+        if not callable(on_changed):
+            on_changed = lambda: None
+        on_changed()
         self._refresh_icon_pack_card()
 
     def _reload_icon_packs(self):
@@ -865,8 +866,9 @@ class AppearanceSettingsWidget(QWidget):
             if resolved != selected:
                 self.app.update_setting('icon_pack', resolved)
         on_changed = getattr(self.app, '_on_icon_pack_changed', None)
-        if callable(on_changed):
-            on_changed()
+        if not callable(on_changed):
+            on_changed = lambda: None
+        on_changed()
         self._refresh_icon_pack_card()
 
     def _apply_window_mode(self, mode):
