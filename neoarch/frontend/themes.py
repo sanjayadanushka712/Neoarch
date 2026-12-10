@@ -135,8 +135,7 @@ def _mix(first: QColor, second: QColor, weight: float) -> QColor:
 def _shift_lightness(color: QColor, amount: float) -> QColor:
     """Lighten (positive) or darken (negative) a color in HSL space."""
     hue, saturation, lightness, alpha = color.getHslF()
-    if hue < 0:
-        hue = 0.0
+    hue = max(hue, 0.0)
     return QColor.fromHslF(
         hue,
         max(0.0, min(1.0, saturation)),
