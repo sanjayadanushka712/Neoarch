@@ -430,6 +430,23 @@ def test_build_function_sudo_detected():
     assert any(x["context"].startswith("build") for x in f)
 
 
+def test_build_function_sudo_quoted_arg_detected():
+    # ArchCanary v0.1.38: quote stripping left a bare `sudo` token, so
+    # `sudo "$srcdir/linter"` escaped the privilege-elevation rule.
+    pkgbuild = (
+        "pkgname=x\n"
+        "build() {\n"
+        '  sudo "$srcdir/linter"\n'
+        "}\n"
+    )
+    f = scan_pkgbuild(pkgbuild)
+    assert any(
+        x["severity"] == "critical"
+        and x["rule"] in ("privilege elevation", "obfuscated tool name")
+        for x in f
+    )
+
+
 def test_sudo_in_double_quoted_string_not_flagged():
     f = scan_text('echo "sudo rm -rf /" is a note\n')
     assert "privilege elevation" not in find_rules(f)

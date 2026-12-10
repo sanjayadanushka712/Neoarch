@@ -107,8 +107,9 @@ PIPE_TO_SHELL = re.compile(
 # Pattern 14: sudo/doas/pkexec at a command position. The line's quoted spans
 # and a trailing comment are stripped and it's split on `; & | ( {`, so each
 # command is judged on its own (a decoy `sudo -u nobody :` can't shield a
-# `; sudo cp`). Must have an argument after the tool.
-PRIV_ESC = re.compile(r"^(sudo|doas|pkexec)[ \t]+[^ \t]")
+# `; sudo cp`). A bare tool token is enough: quote-stripping can leave
+# `sudo "$srcdir/x"` as just `sudo` (ArchCanary v0.1.38 case).
+PRIV_ESC = re.compile(r"^(sudo|doas|pkexec)(?:[ \t]|$)")
 # su / sudoedit / run0 are likewise root-switching commands NeoArch flags.
 PRIV_SWITCH = re.compile(r"^(su|sudoedit|run0)\b")
 # `-u user` / `--user user` de-escalates (the documented legit idiom —
