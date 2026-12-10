@@ -107,7 +107,7 @@ def build_opener(cfg=None) -> urllib.request.OpenerDirector:
     the process-wide opener) fail.
     """
     cfg = cfg or _read_network_settings()
-    handlers: list = []
+    handlers: list[urllib.request.BaseHandler] = []
     purl = proxy_url(cfg)
     if purl and _proxy_reachable(purl):
         if cfg["type"] == "socks5":
