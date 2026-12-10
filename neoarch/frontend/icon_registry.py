@@ -188,15 +188,13 @@ _BRAND_PRO_CANDIDATES = (
     "app/logo-pro",
 )
 
-_brand_icon = ""
-_brand_logo = ""
+_brand_state = {"icon": "", "logo": ""}
 
 
 def set_brand_assets(icon: str = "", logo: str = "") -> None:
     """Select themed brand artwork, or clear it for the default assets."""
-    global _brand_icon, _brand_logo
-    _brand_icon = str(icon or "").strip()
-    _brand_logo = str(logo or "").strip()
+    _brand_state["icon"] = str(icon or "").strip()
+    _brand_state["logo"] = str(logo or "").strip()
 
 
 def set_brand_pro(enabled: bool) -> None:
@@ -234,9 +232,9 @@ def status_icon_path(state: str) -> str:
 def brand_icon_candidates() -> list[str]:
     """Return brand/logo candidates in preference order."""
     names = list(BRAND_ICON_CANDIDATES)
-    if _brand_icon:
-        names = [_brand_icon, *names]
-    elif _brand_logo:
+    if _brand_state["icon"]:
+        names = [_brand_state["icon"], *names]
+    elif _brand_state["logo"]:
         names = [*_BRAND_PRO_CANDIDATES, *names]
     return [icon_path(name) for name in names]
 
@@ -252,7 +250,7 @@ def brand_icon_path() -> str:
 
 def brand_logo_path() -> str:
     """Return the horizontal sidebar/About logo for the active brand."""
-    name = _brand_logo or "app/logo"
+    name = _brand_state["logo"] or "app/logo"
     path = icon_path(name)
     return path if os.path.exists(path) else icon_path("app/logo")
 
