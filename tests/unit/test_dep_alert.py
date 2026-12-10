@@ -7,7 +7,6 @@ user opens Diagnostics, and re-arm only when a new optional dep appears.
 
 import pytest
 
-from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 
 from neoarch.frontend.mixins.views import _ViewsMixin
@@ -242,7 +241,7 @@ def test_pipx_resolves_to_real_pacman_package():
 
 def test_diagnostics_first_visit_warns_then_mutes(monkeypatch, qapp):
     from PyQt6.QtWidgets import QLabel
-    from neoarch.frontend.tokens import Colors, Fonts
+    from neoarch.frontend.tokens import Colors
     from neoarch.frontend.components.about_tab import _DiagnosticsTab
 
     class _DiagApp:

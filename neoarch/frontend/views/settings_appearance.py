@@ -796,7 +796,8 @@ class AppearanceSettingsWidget(QWidget):
         license_name = str(pack.get("license") or "").strip()
         return f"{name} · {license_name}" if license_name else name
 
-    def _icon_pack_preview(self):
+    @staticmethod
+    def _icon_pack_preview():
         preview = QWidget()
         preview.setStyleSheet("background: transparent;")
         row = QHBoxLayout(preview)
@@ -848,9 +849,9 @@ class AppearanceSettingsWidget(QWidget):
             return
         pack_id = combo.currentData() or icon_packs.AUTO_PACK_ID
         self.app.update_setting('icon_pack', pack_id)
-        sync = getattr(self.app, '_on_icon_pack_changed', None)
-        if callable(sync):
-            sync()
+        on_changed = getattr(self.app, '_on_icon_pack_changed', None)
+        if callable(on_changed):
+            on_changed()
         self._refresh_icon_pack_card()
 
     def _reload_icon_packs(self):
@@ -863,9 +864,9 @@ class AppearanceSettingsWidget(QWidget):
             resolved = combo.currentData() or icon_packs.AUTO_PACK_ID
             if resolved != selected:
                 self.app.update_setting('icon_pack', resolved)
-        sync = getattr(self.app, '_on_icon_pack_changed', None)
-        if callable(sync):
-            sync()
+        on_changed = getattr(self.app, '_on_icon_pack_changed', None)
+        if callable(on_changed):
+            on_changed()
         self._refresh_icon_pack_card()
 
     def _apply_window_mode(self, mode):

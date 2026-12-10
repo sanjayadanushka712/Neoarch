@@ -135,7 +135,8 @@ def main():
 
     window = ArchPkgManagerUniGetUI()
     if instance_server is not None:
-        window._instance_server = instance_server
+        # Keep a reference so the local server lives for the whole session.
+        setattr(window, "_instance_server", instance_server)
         _bind_instance_server(instance_server, window)
     start_hidden = minimized or bool(
         window.settings.get('start_minimized', False))
