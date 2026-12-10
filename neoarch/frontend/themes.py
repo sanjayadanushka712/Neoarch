@@ -148,10 +148,10 @@ def _shift_lightness(color: QColor, amount: float) -> QColor:
 def _relative_luminance(color: QColor) -> float:
     """Return WCAG relative luminance for an opaque color."""
     def channel(value: int) -> float:
-        value = value / 255.0
-        if value <= 0.04045:
-            return value / 12.92
-        return ((value + 0.055) / 1.055) ** 2.4
+        scaled = value / 255.0
+        if scaled <= 0.04045:
+            return scaled / 12.92
+        return ((scaled + 0.055) / 1.055) ** 2.4
 
     return (
         0.2126 * channel(color.red())
