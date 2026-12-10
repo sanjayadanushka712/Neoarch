@@ -7,6 +7,7 @@ user opens Diagnostics, and re-arm only when a new optional dep appears.
 
 import pytest
 
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 
 from neoarch.frontend.mixins.views import _ViewsMixin

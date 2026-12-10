@@ -434,7 +434,7 @@ class AppearanceSettingsWidget(QWidget):
                 f"font-size: {Fonts.SM}; color: {Colors.TEXT_2};"
                 " border: none; background: transparent;")
             texts.addWidget(subtitle)
-        row_widget._subtitle_label = subtitle
+        row_widget.subtitle_label = subtitle
 
         row.addLayout(texts, 1)
         if control is not None:
@@ -623,7 +623,8 @@ class AppearanceSettingsWidget(QWidget):
         icon_layout.addWidget(self._sep())
         summary_row = self._row(
             _("Preview"), self._icon_pack_summary(selected_pack))
-        self._icon_pack_summary_label = summary_row._subtitle_label
+        self._icon_pack_summary_label = getattr(
+            summary_row, "subtitle_label", None)
         preview, self._icon_pack_preview_labels = self._icon_pack_preview()
         summary_row.layout().addWidget(
             preview, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -734,11 +735,10 @@ class AppearanceSettingsWidget(QWidget):
         self._opacity_value.setText(_("%(n)d%%") % {"n": self._opacity_slider.value()})
 
     def _preview_window_effects(self):
-        preview = getattr(self.app, 'preview_window_effects', None)
-        if callable(preview):
-            preview()
-        else:
-            self.app.apply_window_effects()
+        preview_fn = getattr(self.app, 'preview_window_effects', None)
+        if not callable(preview_fn):
+            preview_fn = self.app.apply_window_effects
+        preview_fn()
 
     def _save_window_effects(self):
         self._window_save_timer.stop()
@@ -746,9 +746,9 @@ class AppearanceSettingsWidget(QWidget):
         opacity = self._opacity_slider.value() / 100.0
         self.app.settings['window_radius'] = radius
         self.app.settings['window_opacity'] = opacity
-        save = getattr(self.app, 'save_settings', None)
-        if callable(save):
-            save()
+        save_fn = getattr(self.app, 'save_settings', None)
+        if callable(save_fn):
+            save_fn()
         else:
             self.app.update_setting('window_radius', radius)
             self.app.update_setting('window_opacity', opacity)
