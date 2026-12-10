@@ -747,9 +747,10 @@ class AppearanceSettingsWidget(QWidget):
         self.app.settings['window_radius'] = radius
         self.app.settings['window_opacity'] = opacity
         save_fn = getattr(self.app, 'save_settings', None)
-        if not callable(save_fn):
-            save_fn = self._save_window_effects_via_settings
-        save_fn()
+        if callable(save_fn):
+            save_fn()
+        else:
+            self._save_window_effects_via_settings()
 
     def _save_window_effects_via_settings(self):
         self.app.update_setting('window_radius', self.app.settings['window_radius'])
@@ -851,9 +852,8 @@ class AppearanceSettingsWidget(QWidget):
             return
         pack_id = combo.currentData() or icon_packs.AUTO_PACK_ID
         self.app.update_setting('icon_pack', pack_id)
-        on_changed = getattr(self.app, '_on_icon_pack_changed', None)
-        if callable(on_changed):
-            on_changed()
+        if callable(getattr(self.app, '_on_icon_pack_changed', None)):
+            self.app._on_icon_pack_changed()
         self._refresh_icon_pack_card()
 
     def _reload_icon_packs(self):
@@ -866,9 +866,8 @@ class AppearanceSettingsWidget(QWidget):
             resolved = combo.currentData() or icon_packs.AUTO_PACK_ID
             if resolved != selected:
                 self.app.update_setting('icon_pack', resolved)
-        on_changed = getattr(self.app, '_on_icon_pack_changed', None)
-        if callable(on_changed):
-            on_changed()
+        if callable(getattr(self.app, '_on_icon_pack_changed', None)):
+            self.app._on_icon_pack_changed()
         self._refresh_icon_pack_card()
 
     def _apply_window_mode(self, mode):

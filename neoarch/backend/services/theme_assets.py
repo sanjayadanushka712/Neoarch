@@ -19,7 +19,7 @@ _STATE_PATH = _CACHE_ROOT / "state.json"
 _TEMP_ROOT = _CACHE_HOME / "neoarch" / "theme-assets"
 
 MAX_ASSET_BYTES = 16 * 1024 * 1024
-_DOWNLOADING = set()
+_DOWNLOADING: set[str] = set()
 _DOWNLOAD_LOCK = threading.Lock()
 
 

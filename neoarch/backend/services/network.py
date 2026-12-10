@@ -107,7 +107,7 @@ def build_opener(cfg=None) -> urllib.request.OpenerDirector:
     the process-wide opener) fail.
     """
     cfg = cfg or _read_network_settings()
-    handlers = []
+    handlers: list = []
     purl = proxy_url(cfg)
     if purl and _proxy_reachable(purl):
         if cfg["type"] == "socks5":
@@ -148,7 +148,7 @@ def build_opener(cfg=None) -> urllib.request.OpenerDirector:
     return urllib.request.build_opener(*handlers)
 
 
-def apply_network_env(env: dict = None) -> dict:
+def apply_network_env(env: dict | None = None) -> dict:
     """Sync proxy config into an environment dict (os.environ by default).
 
     Child processes launched after this call inherit the proxy.
