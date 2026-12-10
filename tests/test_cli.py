@@ -189,13 +189,12 @@ def test_config_defaults(tmp_path, monkeypatch):
     assert data["snapper_config"] == ""
 
 
-def test_cmd_scan_flags_json(tmp_path):
+def test_cmd_scan_flags_json():
     p = _build_parser()
     a = p.parse_args(["scan", "--json", "PKGBUILD"])
     assert a.command == "scan"
     assert a.json is True
     assert a.paths == ["PKGBUILD"]
-    a2 = p.parse_args(["--json", "scan", "PKGBUILD"])
     assert _scan_global_flags(["--json", "scan", "PKGBUILD"]).get("json") is True
 
 
@@ -409,7 +408,7 @@ def test_cmd_parallel_set(monkeypatch, capsys):
 
 
 def test_cmd_schedule_set(monkeypatch, tmp_path, capsys):
-    from neoarch.cli import cmd_schedule, _CONFIG_PATH
+    from neoarch.cli import cmd_schedule
 
     cfg = tmp_path / "config.json"
     monkeypatch.setattr("neoarch.cli._CONFIG_PATH", str(cfg))

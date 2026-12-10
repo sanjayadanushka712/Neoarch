@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Dict, Iterable, Optional
 
@@ -182,11 +183,10 @@ def set_icon_pack(pack_id: str) -> str:
     global _active_id
     pack = get_icon_pack(pack_id)
     _active_id = pack["id"] if pack is not None else BUILTIN_PACK_ID
-    try:
-        from neoarch.frontend import icon_registry
-        icon_registry.clear_icon_cache()
-    except Exception:
-        pass
+    registry = sys.modules.get("neoarch.frontend.icon_registry")
+    clear = getattr(registry, "clear_icon_cache", None)
+    if callable(clear):
+        clear()
     return _active_id
 
 

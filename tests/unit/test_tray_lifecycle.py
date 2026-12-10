@@ -74,7 +74,7 @@ def test_tray_notice_is_shown_once_with_custom_icon(qapp, monkeypatch):
     ArchPkgManagerUniGetUI.show_tray_notice(fake)
 
     assert len(fake.tray_icon.messages) == 1
-    title, text, icon, timeout = fake.tray_icon.messages[0]
+    title, _text, icon, timeout = fake.tray_icon.messages[0]
     assert title == "NeoArch is running"
     assert isinstance(icon, QIcon)  # custom logo, not a generic MessageIcon
     assert timeout == 4000
