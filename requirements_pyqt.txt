@@ -1,4 +1,4 @@
-PyQt6==6.12.0
+PyQt6==6.12.2
 requests
 keyring
 supabase>=2.34.3
